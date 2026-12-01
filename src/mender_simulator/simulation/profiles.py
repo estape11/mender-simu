@@ -15,6 +15,8 @@ class IndustryProfile:
     def __init__(self, config: IndustryConfig):
         self.config = config
         self.name = config.name
+        # Several industries may share one code profile (config `profile:`)
+        self.profile_key = config.profile_key
 
     def generate_device_identity(self, index: int) -> Dict[str, str]:
         """
@@ -39,9 +41,11 @@ class IndustryProfile:
             "grid_site": self._generate_grid_site_identity,
             "ev_vehicle": self._generate_ev_vehicle_identity,
             "charging_hub": self._generate_charging_hub_identity,
+            "uas_system": self._generate_uas_system_identity,
+            "ugv_system": self._generate_ugv_system_identity,
         }
 
-        generator = generators.get(self.name, self._generate_generic_identity)
+        generator = generators.get(self.profile_key, self._generate_generic_identity)
         return generator(index)
 
     def generate_static_inventory(
@@ -96,9 +100,11 @@ class IndustryProfile:
             "grid_site": self._enrich_grid_site_static,
             "ev_vehicle": self._enrich_ev_vehicle_static,
             "charging_hub": self._enrich_charging_hub_static,
+            "uas_system": self._enrich_uas_system_static,
+            "ugv_system": self._enrich_ugv_system_static,
         }
 
-        enricher = enrichers.get(self.name)
+        enricher = enrichers.get(self.profile_key)
         if enricher:
             enricher(base_inventory)
 
@@ -129,9 +135,11 @@ class IndustryProfile:
             "uas_gcs": self._update_uas_gcs_telemetry,
             "grid_site": self._update_grid_site_telemetry,
             "ev_vehicle": self._update_ev_vehicle_telemetry,
+            "uas_system": self._update_uas_system_telemetry,
+            "ugv_system": self._update_ugv_system_telemetry,
         }
 
-        updater = updaters.get(self.name)
+        updater = updaters.get(self.profile_key)
         if updater:
             updater(inventory)
 
@@ -280,6 +288,25 @@ class IndustryProfile:
         return {
             "mac": self._generate_mac(),
             "hub_id": f"HUB-{self._site_token(index)}",
+        }
+
+    def _generate_uas_system_identity(self, index: int) -> Dict[str, str]:
+        """Tail-number identity for System-tier drones (ATEC demo).
+
+        Uses the site token so component ids share the tail number
+        (`site_number_start: 140`, `site_token_width: 4` -> UAS-0140).
+        """
+        return {
+            "mac": self._generate_mac(),
+            "tail_number": f"UAS-{self._site_token(index)}",
+        }
+
+    def _generate_ugv_system_identity(self, index: int) -> Dict[str, str]:
+        """Vehicle-id identity for System-tier UGVs (ATEC demo)."""
+        prefix = self.config.extra_config.get("id_token_prefix", "UGV")
+        return {
+            "mac": self._generate_mac(),
+            "vehicle_id": f"{prefix}-{self._site_token(index)}",
         }
 
     def _generate_generic_identity(self, index: int) -> Dict[str, str]:
@@ -439,6 +466,47 @@ class IndustryProfile:
         )
         inventory["grid_connection_kw"] = random.choice([150, 300, 600])
 
+    def _enrich_uas_system_static(self, inventory: Dict[str, Any]) -> None:
+        """Static attributes for System-tier drones (ATEC demo).
+
+        The installed manifest is the artifact_name (set by the system
+        enricher); this adds the airframe security posture, the payload
+        class of this drone type and its operating environment.
+        """
+        extra = self.config.extra_config
+        inventory["payload_class"] = extra.get("payload_class", "multi-sensor")
+        inventory["airframe"] = extra.get("airframe", "quad-x")
+        inventory["update_scheme"] = "dual-rootfs-ab"
+        inventory["tpm_version"] = "2.0"
+        inventory["identity_key_storage"] = "tpm"
+        inventory["artifact_verification"] = "signed-only"
+        environment, link = random.choice(
+            [
+                ("depot-maintenance", "wired-lan"),
+                ("forward-deployed", "tactical-lte"),
+                ("remote-outpost", "satcom"),
+            ]
+        )
+        inventory["network_environment"] = environment
+        inventory["link_type"] = link
+        inventory["flight_hours"] = random.randint(50, 1200)
+        inventory["mission_status"] = "mission-ready"
+
+    def _enrich_ugv_system_static(self, inventory: Dict[str, Any]) -> None:
+        """Static attributes for System-tier UGVs with a modular autonomy kit."""
+        extra = self.config.extra_config
+        inventory["base_platform"] = extra.get("base_platform", "unspecified")
+        inventory["autonomy_kit"] = extra.get("autonomy_kit", "modular-kit")
+        inventory["comms_profile"] = random.choice(
+            extra.get("comms_profiles", ["mesh", "lte", "satcom"])
+        )
+        if extra.get("convoy", False):
+            inventory["convoy_role"] = random.choice(["leader", "follower", "follower"])
+        inventory["identity_key_storage"] = "tpm"
+        inventory["artifact_verification"] = "signed-only"
+        inventory["odometer_km"] = random.randint(100, 20000)
+        inventory["mission_status"] = "mission-ready"
+
     # Dynamic attribute updaters (called on each poll)
     # Note: Mender is NOT a real-time telemetry system. These are device
     # status attributes that change infrequently, not sensor readings.
@@ -535,14 +603,33 @@ class IndustryProfile:
         if random.random() < 0.02:
             inventory["battery_health"] = random.choice(["good", "good", "degraded"])
 
+    def _update_uas_system_telemetry(self, inventory: Dict[str, Any]) -> None:
+        """Drone-level status (non-realtime): flight hours and link class."""
+        hours = inventory.get("flight_hours", 0)
+        inventory["flight_hours"] = round(hours + random.uniform(0, 0.5), 1)
+        if inventory.get("link_type") != "wired-lan" and random.random() < 0.15:
+            inventory["link_status"] = "degraded"
+        else:
+            inventory["link_status"] = "nominal"
+
+    def _update_ugv_system_telemetry(self, inventory: Dict[str, Any]) -> None:
+        """UGV-level status (non-realtime): odometer and link class."""
+        inventory["odometer_km"] = inventory.get("odometer_km", 0) + random.randint(
+            0, 10
+        )
+        if inventory.get("comms_profile") != "mesh" and random.random() < 0.1:
+            inventory["link_status"] = "degraded"
+        else:
+            inventory["link_status"] = "nominal"
+
     # System tier: components
 
     def generate_components(self, index: int) -> Dict[str, Dict[str, Any]]:
         """Instantiate the components of one system from config.
 
         Each entry in config.components describes a component type:
-        component_type, id_format (placeholders {site_id}, {n}), count and
-        initial_version, plus optional static attrs.
+        component_type, id_format (placeholders {site_id}, {tail} as an
+        alias, {n}), count and initial_version, plus optional static attrs.
         """
         site_id = self._site_token(index)
         components: Dict[str, Dict[str, Any]] = {}
@@ -557,7 +644,7 @@ class IndustryProfile:
             is_system = spec.get("system_component", i == 0 and not has_marked)
             for n in range(1, count + 1):
                 comp_id = spec.get("id_format", "C-{site_id}-{n}").format(
-                    site_id=site_id, n=n
+                    site_id=site_id, tail=site_id, n=n
                 )
                 components[comp_id] = {
                     "component_type": spec.get("component_type", "component"),
@@ -582,8 +669,10 @@ class IndustryProfile:
             "grid_site": self._update_grid_site_components,
             "ev_vehicle": self._update_ev_vehicle_components,
             "charging_hub": self._update_charging_hub_components,
+            "uas_system": self._update_uas_system_components,
+            "ugv_system": self._update_ugv_system_components,
         }
-        updater = updaters.get(self.name)
+        updater = updaters.get(self.profile_key)
         if updater:
             updater(components_data)
 
@@ -644,10 +733,59 @@ class IndustryProfile:
                     ["available", "charging", "available", "faulted"]
                 )
 
+    def _update_uas_system_components(
+        self, components_data: Dict[str, Dict[str, Any]]
+    ) -> None:
+        """Per-component status for drones: payload health, battery cycles."""
+        for comp_id, comp in components_data.items():
+            self._ensure_serial(comp_id, comp)
+            ctype = comp.get("component_type", "")
+            if ctype.endswith("-payload"):
+                if "payload_status" not in comp:
+                    comp["payload_status"] = "ok"
+                elif random.random() < 0.02:
+                    comp["payload_status"] = random.choice(
+                        ["ok", "ok", "needs-calibration"]
+                    )
+            elif ctype == "battery-mgmt":
+                if "cycle_count" not in comp:
+                    comp["cycle_count"] = random.randint(20, 400)
+                elif random.random() < 0.2:
+                    comp["cycle_count"] += 1
+
+    def _update_ugv_system_components(
+        self, components_data: Dict[str, Dict[str, Any]]
+    ) -> None:
+        """Per-component status for UGV kits: link quality, calibration."""
+        for comp_id, comp in components_data.items():
+            self._ensure_serial(comp_id, comp)
+            ctype = comp.get("component_type", "")
+            if ctype in ("comms-module", "mesh-radio"):
+                if "link_quality" not in comp:
+                    comp["link_quality"] = "nominal"
+                elif random.random() < 0.1:
+                    comp["link_quality"] = random.choice(
+                        ["nominal", "nominal", "degraded"]
+                    )
+            elif ctype in ("lidar", "radar-4d", "eo-ir"):
+                if "calibration_status" not in comp:
+                    comp["calibration_status"] = "ok"
+                elif random.random() < 0.02:
+                    comp["calibration_status"] = random.choice(
+                        ["ok", "ok", "needs-calibration"]
+                    )
+
+    @staticmethod
+    def _ensure_serial(comp_id: str, comp: Dict[str, Any]) -> None:
+        """Assign a stable per-component serial number once."""
+        if "serial_number" not in comp:
+            comp["serial_number"] = f"SN-{comp_id}-{random.randint(1000, 9999)}"
+
     def _site_token(self, index: int) -> str:
         """Per-system site token used by identities and component ids."""
         start = self.config.extra_config.get("site_number_start", 1)
-        width = 4 if self.name == "grid_site" else 3
+        default_width = 4 if self.profile_key == "grid_site" else 3
+        width = self.config.extra_config.get("site_token_width", default_width)
         return f"{start + index:0{width}d}"
 
     # Helpers

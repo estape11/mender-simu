@@ -7,6 +7,13 @@
 > Construye sobre el tier System ya implementado
 > (`docs/orchestrator-simulation.md`). Escrito 2026-12-01: la demo es en
 > dos días, por eso el plan separa lo imprescindible (F1-F2) de lo deseable.
+>
+> **Estado 2026-12-01:** F1 y F2 (código) implementadas en la rama
+> `feat/atec-fleet`: `profile:`, perfiles `uas_system`/`ugv_system`,
+> `site_token_width` + `{tail}`, `fault_injection`, `mission_status`,
+> script de material con `VERSIONS` y target `atec`, y
+> `config/config.atec-demo.yaml`. Pendientes: runbook `docs/demo-atec.md`,
+> smoke contra el tenant de la demo (F2/F3) y F4.
 
 ## 1. Qué pide la demo
 
