@@ -15,7 +15,7 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
   EO-IR + sistema cinético) y 2 tipos de UGV con kit de autonomía tipo
   Forterra, mapa capacidad → acción de demo, gaps del código actual
   (`profile:` compartido, fault injection determinista, `mission_status`,
-  material con versiones configurables) y fases F1-F4 (#TBD).
+  material con versiones configurables) y fases F1-F4 (#54).
 
 ### Fixed
 
