@@ -219,8 +219,8 @@ industries:
     id_token_prefix: "UGV-L"     # UGV-L-001 ..
     site_number_start: 1
     base_platform: "polaris-ranger-xd-1500"
-    autonomy_kit: "modular-kit-light"
-    comms_profiles: ["mesh", "lte"]
+    autonomy_kit: "lancer-class-kit"      # spec publica: FC180, AutoDrive, Vektor, TerraLink
+    comms_profiles: ["mesh", "lte", "satcom"]
     inventory:
       device_type: "ugv-ranger-xd"
       artifact_name: "ugv-light-v1"
@@ -255,19 +255,15 @@ industries:
       - component_type: "comms-module"
         id_format: "CM-{site_id}"
         initial_version: "vektor-v1"
-        attrs: { vendor_ref: "VC50/Vektor" }
-      - component_type: "mesh-radio"
-        id_format: "MR-{site_id}"
-        initial_version: "mesh-fw-v1"
-        attrs: { vendor_ref: "goTenna" }
+        attrs: { vendor_ref: "Vektor (mesh/LTE/SATCOM)" }
       - component_type: "c2-agent"
         id_format: "C2-{site_id}"
         initial_version: "terralink-v1"
-        attrs: { vendor_ref: "TerraLink" }
+        attrs: { vendor_ref: "TerraLink/TAK" }
       - component_type: "uas-launcher"
         id_format: "LCH-{site_id}"
         initial_version: "launcher-fw-v1"
-        attrs: { bus: "can" }
+        attrs: { bus: "can", rails: 10 }
 
   ugv_logistics:
     enabled: true

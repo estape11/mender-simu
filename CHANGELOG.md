@@ -23,7 +23,12 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
   iniciar el deployment; `create-orchestrator-material.sh` con perfiles
   `uas-*`/`ugv-*`, target `atec` y `VERSIONS` configurable;
   `config/config.atec-demo.yaml` (26 systems + 2 GCS, guion
-  Test-Fix-Test); 25 tests nuevos.
+  Test-Fix-Test); 25 tests nuevos. Animaciones de la demo en `docs/`
+  (`demo-atec-animation-v3.html`: reproductor interactivo estilo video con
+  tema y logo oficiales de Mender, variantes de dron y UGV; v1 consola, v2
+  esquema) con guion en inglés (`demo-atec-animation-script.md`) y
+  español (`demo-atec-animation-guion.md`); `ugv-light` alineado con la
+  spec pública del Lancer de Forterra.
 
 - Plan de nuevas simulaciones Orchestrator para la demo ATEC del 3-dic-2026
   (`docs/demo-atec-plan.md`): flota de 3 tipos de dron (LIDAR / RADAR /

@@ -79,7 +79,7 @@ case "$PROFILE" in
         ;;
     ugv-light)
         SYSTEM_TYPE="ugv-light"
-        COMPONENTS="autonomy-compute:ec-os:10 autonomy-stack:autodrive:20 drive-by-wire:dbw-fw:30 lidar:ugv-lidar-fw:40 radar-4d:ugv-radar-fw:41 eo-ir:ugv-eoir-fw:42 comms-module:vektor:50 mesh-radio:mesh-fw:51 c2-agent:terralink:60 uas-launcher:launcher-fw:70"
+        COMPONENTS="autonomy-compute:ec-os:10 autonomy-stack:autodrive:20 drive-by-wire:dbw-fw:30 lidar:ugv-lidar-fw:40 radar-4d:ugv-radar-fw:41 eo-ir:ugv-eoir-fw:42 comms-module:vektor:50 c2-agent:terralink:60 uas-launcher:launcher-fw:70"
         ;;
     ugv-logistics)
         SYSTEM_TYPE="ugv-logistics"
