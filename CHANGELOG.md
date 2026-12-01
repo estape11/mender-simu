@@ -10,6 +10,21 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
 
 ### Added
 
+- Flota de la demo ATEC como System devices (#55): campo `profile:` para
+  que varias industrias compartan un perfil de código; perfiles
+  `uas_system` (3 tipos de dron: LIDAR / RADAR / EO-IR, mission computer
+  como system component, ESCs, GNSS/INS, datalink, BMS, sistema cinético)
+  y `ugv_system` (2 tipos de UGV con kit de autonomía modular:
+  compute, stack, drive-by-wire, lidar, radar 4D, EO/IR, comms, mesh, C2,
+  lanzador); `site_token_width` y placeholder `{tail}`;
+  `simulator.fault_injection` para fallos deterministas por device +
+  componente (+ manifest, presupuesto `times`); atributo `mission_status`
+  (`mission-ready` / `updating` / `grounded`) con push de inventario al
+  iniciar el deployment; `create-orchestrator-material.sh` con perfiles
+  `uas-*`/`ugv-*`, target `atec` y `VERSIONS` configurable;
+  `config/config.atec-demo.yaml` (26 systems + 2 GCS, guion
+  Test-Fix-Test); 25 tests nuevos.
+
 - Plan de nuevas simulaciones Orchestrator para la demo ATEC del 3-dic-2026
   (`docs/demo-atec-plan.md`): flota de 3 tipos de dron (LIDAR / RADAR /
   EO-IR + sistema cinético) y 2 tipos de UGV con kit de autonomía tipo
