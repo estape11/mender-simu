@@ -40,9 +40,13 @@ la selección en vez de detenerse al final (modo kiosco),
 
 - **Izquierda:** el *Fleet Update Server* (Hosted Mender, plan enterprise)
   con el estado del deployment en curso debajo, y la **tarjeta del
-  Manifest**: para cada `component_type`, la versión objetivo (*target*) y
-  el **orden** de actualización. La fila resaltada es el componente que se
-  está actualizando en ese instante.
+  Manifest**: para cada `component_type`, la versión **actual** instalada
+  en el vehículo (verde cuando ya coincide, ámbar mientras va por detrás),
+  la versión objetivo (*target*) del manifest y el **orden** de
+  actualización. La fila resaltada es el componente que se está actualizando
+  en ese instante; CURRENT acompaña el update fila por fila y vuelve a v1
+  con el rollback. En la consola real las dos columnas están en lugares
+  distintos: CURRENT en el tab System del device, TARGET en la Release.
 - **Centro/derecha, el System box:** un dispositivo tier *system*. La caja
   oscura es el **host** (mission computer en el dron, autonomy compute en
   el UGV): es el único con conectividad, corre mender-client +

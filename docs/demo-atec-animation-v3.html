@@ -280,32 +280,37 @@ function build(cfg) {
 
   // ---------- Manifest card
   const MAN = el('g', { transform: 'translate(70,430)', opacity: 0 }, layer);
-  const manRect = el('rect', { x: 0, y: 0, width: 430, height: 500, rx: 16, fill: C.white, stroke: C.navy, 'stroke-width': 3, filter: 'url(#shadow)' }, MAN);
-  el('rect', { x: 0, y: 0, width: 430, height: 56, rx: 16, fill: C.navy }, MAN);
-  el('rect', { x: 0, y: 34, width: 430, height: 22, fill: C.navy }, MAN);
+  // Columns: COMPONENT TYPE · CURRENT (installed on the device now) · TARGET (manifest) · ORDER
+  const MW = 470;
+  const manRect = el('rect', { x: 0, y: 0, width: MW, height: 500, rx: 16, fill: C.white, stroke: C.navy, 'stroke-width': 3, filter: 'url(#shadow)' }, MAN);
+  el('rect', { x: 0, y: 0, width: MW, height: 56, rx: 16, fill: C.navy }, MAN);
+  el('rect', { x: 0, y: 34, width: MW, height: 22, fill: C.navy }, MAN);
   const manTitle = el('text', { x: 20, y: 38, 'font-size': 24, 'font-weight': 700, fill: C.white }, MAN);
   el('text', { x: 20, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray }, MAN, 'COMPONENT TYPE');
-  el('text', { x: 318, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray, 'text-anchor': 'end' }, MAN, 'TARGET');
-  el('text', { x: 410, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray, 'text-anchor': 'end' }, MAN, 'ORDER');
+  el('text', { x: 276, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray, 'text-anchor': 'end' }, MAN, 'CURRENT');
+  el('text', { x: 394, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray, 'text-anchor': 'end' }, MAN, 'TARGET');
+  el('text', { x: 450, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray, 'text-anchor': 'end' }, MAN, 'ORDER');
   const manRows = [];
   for (let i = 0; i < 10; i++) {
     const g = el('g', { transform: `translate(12,${96 + i * 38})` }, MAN);
-    const r = el('rect', { x: 0, y: 0, width: 406, height: 32, rx: 8, fill: C.tint }, g);
-    const t1 = el('text', { x: 10, y: 22, 'font-size': 16, 'font-weight': 700, fill: C.ink }, g);
-    const t2 = el('text', { x: 306, y: 22, 'font-size': 15, 'font-weight': 700, fill: C.navy, 'text-anchor': 'end' }, g);
-    const t3 = el('text', { x: 396, y: 22, 'font-size': 15, fill: C.navy2, 'text-anchor': 'end' }, g);
-    manRows.push({ g, r, t1, t2, t3 });
+    const r = el('rect', { x: 0, y: 0, width: MW - 24, height: 32, rx: 8, fill: C.tint }, g);
+    const t1 = el('text', { x: 10, y: 22, 'font-size': 15, 'font-weight': 700, fill: C.ink }, g);
+    const tc = el('text', { x: 264, y: 22, 'font-size': 14, 'font-weight': 700, fill: C.navy2, 'text-anchor': 'end' }, g);
+    const t2 = el('text', { x: 382, y: 22, 'font-size': 14, 'font-weight': 700, fill: C.navy, 'text-anchor': 'end' }, g);
+    const t3 = el('text', { x: 438, y: 22, 'font-size': 15, fill: C.navy2, 'text-anchor': 'end' }, g);
+    manRows.push({ g, r, t1, tc, t2, t3 });
   }
   const manNote = el('text', { x: 20, y: 486, 'font-size': 16, fill: C.navy2 }, MAN);
-  function paintManifest(title, rows, activeOrder, note, fixRow = -1) {
+  // curOf(order) -> version installed right now on the component(s) with that order (CURRENT column).
+  function paintManifest(title, rows, activeOrder, note, fixRow = -1, curOf = () => '') {
     txt(manTitle, title); txt(manNote, note);
     const hgt = 96 + rows.length * 38 + 44; manRect.setAttribute('height', hgt); manNote.setAttribute('y', hgt - 16);
     manRows.forEach((r, i) => {
       const row = rows[i]; r.g.setAttribute('opacity', row ? 1 : 0); if (!row) return;
-      txt(r.t1, row[0]); txt(r.t2, row[1]); txt(r.t3, String(row[2]));
-      const hl = activeOrder && row[2] === activeOrder, fix = i === fixRow;
+      const cur = curOf(row[2]); txt(r.t1, row[0]); txt(r.tc, cur); txt(r.t2, row[1]); txt(r.t3, String(row[2]));
+      const hl = activeOrder && row[2] === activeOrder, fix = i === fixRow, onTarget = cur === row[1];
       set(r.r, { fill: hl ? C.navy : fix ? '#e3f4ee' : C.tint, stroke: fix ? C.ok : 'none', 'stroke-width': fix ? 2 : 0 });
-      r.t1.setAttribute('fill', hl ? C.white : C.ink); r.t2.setAttribute('fill', hl ? C.white : fix ? C.ok : C.navy); r.t3.setAttribute('fill', hl ? C.tint2 : C.navy2);
+      r.t1.setAttribute('fill', hl ? C.white : C.ink); r.tc.setAttribute('fill', hl ? C.tint2 : onTarget ? C.ok : C.warnText); r.t2.setAttribute('fill', hl ? C.white : fix ? C.ok : C.navy); r.t3.setAttribute('fill', hl ? C.tint2 : C.navy2);
     });
   }
 
@@ -444,6 +449,8 @@ function build(cfg) {
     else V.pk.setAttribute('opacity', 0);
   }
   const activeOrder = (t, V, S) => { const b = V.all.find(b => stateAt(t, S, b.id) === 'installing'); return b ? b.order : 0; };
+  // Version currently installed for a manifest row (all components of that order must have committed).
+  const currentOf = (t, V, S, toMap = v => v) => order => { const cs = V.all.filter(b => b.order === order); if (!cs.length) return ''; return cs.every(b => stateAt(t, S, b.id) === 'done') ? toMap(cs[0].to) : cs[0].from; };
 
   const caps = [
     [0, 4.2, 'A drone is a System: the mission computer and every onboard component are managed as one set'],
@@ -505,9 +512,9 @@ function build(cfg) {
     MAN.setAttribute('opacity', seg(t, 4.2, 5.0) * (1 - seg(t, 53.6, 54.4)));
     if (inDrone) {
       const S = inRun2 ? S2 : S1, ao = activeOrder(t, DR, S);
-      if (!inRun2) paintManifest(`Manifest ${DRN.sys}-v2`, DR_ROWS_V2, ao, 'A failed component rolls the whole system back');
-      else paintManifest(`Manifest ${DRN.sys}-v2.1`, DR_ROWS_V21, ao, `${DRN.payload} firmware fixed · redeploy to the failed drone first`, 6);
-    } else paintManifest(`Manifest ${UGC.sys}-v2`, UG_ROWS, activeOrder(t, UG, S3), 'Independent modules · one coherent manifest');
+      if (!inRun2) paintManifest(`Manifest ${DRN.sys}-v2`, DR_ROWS_V2, ao, 'A failed component rolls the whole system back', -1, currentOf(t, DR, S1));
+      else paintManifest(`Manifest ${DRN.sys}-v2.1`, DR_ROWS_V21, ao, `${DRN.payload} firmware fixed · redeploy to the failed drone first`, 6, currentOf(t, DR, S2, v => v.replace(/-v2$/, '-v2.1')));
+    } else paintManifest(`Manifest ${UGC.sys}-v2`, UG_ROWS, activeOrder(t, UG, S3), 'Independent modules · one coherent manifest', -1, currentOf(t, UG, S3));
 
     let pk = null;
     if (t >= 7.2 && t < 9.0) pk = lin(t, 7.2, 9.0); else if (t >= 29.0 && t < 30.4) pk = lin(t, 29.0, 30.4); else if (t >= 43.2 && t < 44.6) pk = lin(t, 43.2, 44.6);

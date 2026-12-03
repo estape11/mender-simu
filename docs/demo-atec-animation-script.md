@@ -38,8 +38,13 @@ picks variants, `?capture` hides the bar (for video export through
 
 - **Left:** the *Fleet Update Server* (Hosted Mender, enterprise plan) with
   the current deployment status below it, and the **Manifest card**: for
-  each `component_type`, the *target* version and the update **order**. The
-  highlighted row is the component being updated at that moment.
+  each `component_type`, the version **currently** installed on the vehicle
+  (green once it matches, amber while behind), the *target* version from
+  the manifest and the update **order**. The highlighted row is the
+  component being updated at that moment; CURRENT follows the update row
+  by row and falls back to v1 on a rollback. In the real console the two
+  columns live in different places: CURRENT in the device's System tab,
+  TARGET in the Release.
 - **Centre/right, the System box:** one *system*-tier device. The dark box
   is the **host** (mission computer on the drone, autonomy compute on the
   UGV): the only part with connectivity, it runs mender-client +
