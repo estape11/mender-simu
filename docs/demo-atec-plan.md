@@ -7,6 +7,15 @@
 > Construye sobre el tier System ya implementado
 > (`docs/orchestrator-simulation.md`). Escrito 2026-12-01: la demo es en
 > dos días, por eso el plan separa lo imprescindible (F1-F2) de lo deseable.
+>
+> **Estado 2026-12-01:** F1 y F2 (código) implementadas en la rama
+> `feat/atec-fleet`: `profile:`, perfiles `uas_system`/`ugv_system`,
+> `site_token_width` + `{tail}`, `fault_injection`, `mission_status`,
+> script de material con `VERSIONS` y target `atec`, y
+> `config/config.atec-demo.yaml`. **2026-12-02:** smoke completo contra el
+> tenant de la demo (ciclo Test → Fix → Test, 3 deployments), runbook
+> `docs/demo-atec.md` y guion de 5 minutos
+> `docs/demo-atec-presentacion-5min.md`. Pendiente: F4.
 
 ## 1. Qué pide la demo
 
@@ -128,14 +137,14 @@ como módulos independientes, igual que Forterra vende sus "mission modules".
 | `LD-{id}-{n}` | `lidar` | `lidar-fw-v1` | 40 | ×2 | ×1 |
 | `RD-{id}` | `radar-4d` | `radar-fw-v1` | 41 | ✓ | ✓ |
 | `CAM-{id}` | `eo-ir` | `eoir-fw-v1` | 42 | ✓ | – |
-| `CM-{id}` | `comms-module` (`vendor_ref: VC50/Vektor`) | `vektor-v1` | 50 | ✓ | ✓ |
-| `MR-{id}` | `mesh-radio` (`vendor_ref: goTenna`) | `mesh-fw-v1` | 51 | ✓ | ✓ |
+| `CM-{id}` | `comms-module` (`vendor_ref: Vektor`, mesh · LTE · SATCOM) | `vektor-v1` | 50 | ✓ | ✓ |
+| `MR-{id}` | `mesh-radio` (`vendor_ref: goTenna`) | `mesh-fw-v1` | 51 | – | ✓ |
 | `C2-{id}` | `c2-agent` (`vendor_ref: TerraLink`) | `terralink-v1` | 60 | ✓ | ✓ |
 | `LCH-{id}` | `uas-launcher` (efector, payload cinético) | `launcher-fw-v1` | 70 | ✓ | – |
 
 | Industria (YAML) | `system_type` | `device_type` | IDs | Vehículo base (atributo) | Count |
 |---|---|---|---|---|---|
-| `ugv_light` | `ugv-light` | `ugv-ranger-xd` | `UGV-L-001..` | Polaris Ranger XD 1500 (Lancer-like) | 4 |
+| `ugv_light` | `ugv-light` | `ugv-ranger-xd` | `UGV-L-001..` | Polaris Ranger XD 1500 (spec pública del Lancer: FC180, AutoDrive, Vektor con mesh/LTE/SATCOM, TerraLink, dual LiDAR, radar 4D, EO/IR, lanzador de 10 rieles) | 4 |
 | `ugv_logistics` | `ugv-logistics` | `ugv-lmtv-kit` | `UGV-C-001..` | camión logístico con kit retrofit, convoy leader-follower | 4 |
 
 Manifests: `ugv-light-v1/v2/v2.1`, `ugv-logistics-v1/v2/v2.1`.

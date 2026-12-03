@@ -369,6 +369,23 @@ deben actualizarse como un conjunto coherente por sitio.
   acumuladas y estado de conector por charge point. Material:
   `create-orchestrator-material.sh ev-charging-hub`.
 
+## 5c. Demo ATEC: drones y UGVs (`uas_system`, `ugv_system`)
+
+Flota de sistemas autónomos para la demo ATEC del 3-dic-2026: tres tipos
+de dron (`uas-lidar` / `uas-radar` / `uas-eo`, payload distinto, mission
+computer como system component, ESCs, GNSS/INS, datalink, BMS y sistema
+cinético) y dos tipos de UGV con kit de autonomía modular (`ugv-light` /
+`ugv-logistics`: autonomy compute, autonomy stack, drive-by-wire, lidar,
+radar 4D, EO/IR, comms, mesh, C2, lanzador). Las industrias comparten el
+código de perfil con `profile: uas_system` / `profile: ugv_system`; la
+topología sigue siendo config. Soporte específico para el guion en vivo:
+`simulator.fault_injection` (fallo determinista por device + component_type
++ manifest, con presupuesto `times`) y el atributo `mission_status`
+(`updating` mientras aplica un manifest, `grounded` tras un rollback hasta
+el siguiente éxito). Plan, topologías y guion capacidad por capacidad:
+`docs/demo-atec-plan.md`; config lista: `config/config.atec-demo.yaml`;
+material: `VERSIONS="v1 v2 v2.1" create-orchestrator-material.sh atec`.
+
 ## 6. Fases de implementación sugeridas
 
 1. **F1 — Protocolo**: `tier` en AuthClient + inventario de componentes estático

@@ -10,11 +10,16 @@ import asyncio
 import logging
 import random
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
+
+import aiohttp
 
 from ..client.deployments import Deployment, DeploymentState
-from ..db.models import DeviceStatus, DeploymentStatus
+from ..db.database import DatabaseManager
+from ..db.models import Device, DeviceStatus, DeploymentStatus
+from ..utils.config import Config
 from .device_simulator import DeviceSimulator
+from .profiles import IndustryProfile
 from .manifest import (
     ManifestError,
     parse_manifest_artifact,
@@ -35,9 +40,71 @@ UPDATE_MODULES = [
 ATTR_PREFIX = "mender-orchestrator-manifest."
 INSTALLED_MANIFEST_ATTR = "data-partition.mender-orchestrator-manifest.version"
 
+# Operational status of a system, reported in inventory (demo-friendly:
+# shows which systems stay available while others update).
+MISSION_READY = "mission-ready"
+MISSION_UPDATING = "updating"
+MISSION_GROUNDED = "grounded"
+
 
 class SystemDeviceSimulator(DeviceSimulator):
     """Simulates a Mender System device orchestrating component updates."""
+
+    def __init__(
+        self,
+        device: Device,
+        profile: IndustryProfile,
+        config: Config,
+        db: DatabaseManager,
+        session: Optional[aiohttp.ClientSession] = None,
+    ):
+        super().__init__(device, profile, config, db, session)
+        # Deterministic failures (simulator.fault_injection) addressed to
+        # this device, with their remaining budget. Matched by device_id or
+        # by any identity value (e.g. tail_number "UAS-0142").
+        self._faults: List[Dict[str, Any]] = [
+            {
+                "component_type": entry["component_type"],
+                "artifact_name": entry.get("artifact_name", ""),
+                "remaining": int(entry.get("times", 1)),
+            }
+            for entry in config.simulator.fault_injection
+            if self._fault_targets_me(entry.get("device_id", ""))
+        ]
+        # A system whose last manifest rolled back stays grounded until the
+        # next successful update (persisted via inventory_data).
+        self._grounded = device.inventory_data.get("mission_status") == MISSION_GROUNDED
+
+    def _fault_targets_me(self, device_id: str) -> bool:
+        return device_id == self.device.device_id or device_id in set(
+            self.device.identity_data.values()
+        )
+
+    def _consume_fault(self, step: Dict[str, Any], deployment: Deployment) -> bool:
+        """Return True (and spend one budget unit) if this step must fail."""
+        for fault in self._faults:
+            if fault["remaining"] <= 0:
+                continue
+            if fault["component_type"] != step["component_type"]:
+                continue
+            if fault["artifact_name"] and (
+                fault["artifact_name"] != deployment.artifact_name
+            ):
+                continue
+            fault["remaining"] -= 1
+            logger.info(
+                f"Device {self.device.device_id} - fault injection: "
+                f"{step['component_id']} ({step['component_type']}) will fail "
+                f"({fault['remaining']} left)"
+            )
+            return True
+        return False
+
+    @property
+    def mission_status(self) -> str:
+        if self._current_deployment is not None:
+            return MISSION_UPDATING
+        return MISSION_GROUNDED if self._grounded else MISSION_READY
 
     def _inventory_extras(self) -> Dict[str, Any]:
         """Report system_type and per-component attributes.
@@ -52,6 +119,7 @@ class SystemDeviceSimulator(DeviceSimulator):
         extras: Dict[str, Any] = {
             "system_type": industry_cfg.system_type if industry_cfg else "",
             "update_modules": UPDATE_MODULES,
+            "mission_status": self.mission_status,
             INSTALLED_MANIFEST_ATTR: self.device.inventory_data.get(
                 "artifact_name", ""
             ),
@@ -144,6 +212,13 @@ class SystemDeviceSimulator(DeviceSimulator):
         )
         await self.db.save_deployment_status(status)
 
+        # Show the system as "updating" in the fleet view while it works
+        # (best effort: an inventory hiccup must not fail the deployment).
+        try:
+            await self._update_inventory()
+        except Exception as e:  # pragma: no cover - defensive
+            logger.debug(f"Device {self.device.device_id} pre-update inventory: {e}")
+
         try:
             steps = await self._stage_download_manifest(deployment, status)
             await self._stage_install_components(deployment, status, steps)
@@ -228,7 +303,8 @@ class SystemDeviceSimulator(DeviceSimulator):
                 # Per-component install time, kept short: a system may have many
                 await asyncio.sleep(random.uniform(1, 3))
 
-                if random.random() >= success_rate:
+                forced = self._consume_fault(step, deployment)
+                if forced or random.random() >= success_rate:
                     await self._rollback_components(deployment, status, step, updated)
                     return
 
@@ -274,6 +350,8 @@ class SystemDeviceSimulator(DeviceSimulator):
                 "from_version"
             ]
 
+        self._grounded = True
+        self.device.inventory_data["mission_status"] = MISSION_GROUNDED
         await self.db.save_device(self.device)
 
         error_message = (
@@ -316,9 +394,12 @@ class SystemDeviceSimulator(DeviceSimulator):
         await self.db.save_deployment_status(status)
 
         self.device.inventory_data["artifact_name"] = deployment.artifact_name
+        self._grounded = False
         await self.db.save_device(self.device)
 
-        # Push inventory immediately so the System tab reflects the new state
+        # Push inventory immediately so the System tab reflects the new state.
+        # The deployment is over at this point: report mission-ready.
+        self._current_deployment = None
         await self._update_inventory()
 
     def _generate_orchestrator_logs(

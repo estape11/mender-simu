@@ -7,7 +7,14 @@
 # (vendored from mendersoftware/mender-orchestrator-support).
 #
 # Usage:
-#   $0 <system-core|grid-site|ev-platform|ev-charging-hub> [output_dir]
+#   $0 <profile> [output_dir]
+#
+# Profiles: system-core grid-site ev-platform ev-charging-hub
+#           uas-lidar uas-radar uas-eo ugv-light ugv-logistics
+#           atec (= the five ATEC demo profiles, see docs/demo-atec-plan.md)
+#
+# VERSIONS="v1 v2 v2.1" selects the manifest/component versions generated
+# (default "v1 v2"; Test-Fix-Test demos want a broken v2 and a fixed v2.1).
 #
 # To upload, set MENDER_URL (default https://hosted.mender.io) and TOKEN (a
 # PAT of the target tenant). Component artifacts go to the classic artifacts
@@ -21,11 +28,25 @@ PROFILE="${1:-}"
 OUTPUT_DIR="${2:-./artifacts/orchestrator}"
 GEN=scripts/mender-orchestrator-manifest-gen
 MENDER_URL="${MENDER_URL:-https://hosted.mender.io}"
+VERSIONS="${VERSIONS:-v1 v2}"
+ALL_PROFILES="system-core grid-site ev-platform ev-charging-hub uas-lidar uas-radar uas-eo ugv-light ugv-logistics"
+ATEC_PROFILES="uas-lidar uas-radar uas-eo ugv-light ugv-logistics"
 
 usage() {
-    echo "Usage: $0 <system-core|grid-site|ev-platform|ev-charging-hub> [output_dir]"
+    echo "Usage: $0 <profile|atec> [output_dir]"
+    echo "Profiles: $ALL_PROFILES"
+    echo "  atec = $ATEC_PROFILES"
+    echo "Env: VERSIONS=\"v1 v2 v2.1\" (default \"$VERSIONS\"), TOKEN=<PAT> to upload"
     exit 1
 }
+
+# "atec" fans out to the five demo profiles, one run each
+if [ "$PROFILE" = "atec" ]; then
+    for p in $ATEC_PROFILES; do
+        "$0" "$p" "$OUTPUT_DIR"
+    done
+    exit 0
+fi
 
 # Profile definitions: system_type, manifest name prefix and components as
 # "component_type:version_prefix:order" triplets.
@@ -46,6 +67,24 @@ case "$PROFILE" in
         SYSTEM_TYPE="ev-charging-hub"
         COMPONENTS="site-controller:hubctl:10 charge-point:cp-fw:20 power-cabinet:pwr-fw:30"
         ;;
+    # ATEC demo: three drone types (payload differs) and two UGV kits
+    uas-lidar|uas-radar|uas-eo)
+        SYSTEM_TYPE="$PROFILE"
+        case "$PROFILE" in
+            uas-lidar) PAYLOAD="lidar-payload:uas-lidar-fw:60" ;;
+            uas-radar) PAYLOAD="radar-payload:uas-radar-fw:60" ;;
+            uas-eo)    PAYLOAD="eo-ir-payload:uas-eoir-fw:60" ;;
+        esac
+        COMPONENTS="mission-computer:mc-os:10 flight-controller:fc-fw:20 esc:esc-fw:25 gnss-ins:nav-fw:30 datalink-radio:dl-fw:40 battery-mgmt:bms-fw:50 $PAYLOAD kinetic-system:kin-fw:70"
+        ;;
+    ugv-light)
+        SYSTEM_TYPE="ugv-light"
+        COMPONENTS="autonomy-compute:ec-os:10 autonomy-stack:autodrive:20 drive-by-wire:dbw-fw:30 lidar:ugv-lidar-fw:40 radar-4d:ugv-radar-fw:41 eo-ir:ugv-eoir-fw:42 comms-module:vektor:50 c2-agent:terralink:60 uas-launcher:launcher-fw:70"
+        ;;
+    ugv-logistics)
+        SYSTEM_TYPE="ugv-logistics"
+        COMPONENTS="autonomy-compute:ec-os:10 autonomy-stack:autodrive:20 drive-by-wire:dbw-fw:30 lidar:ugv-lidar-fw:40 radar-4d:ugv-radar-fw:41 comms-module:vektor:50 mesh-radio:mesh-fw:51 c2-agent:terralink:60"
+        ;;
     *) usage ;;
 esac
 
@@ -55,11 +94,15 @@ command -v mender-artifact >/dev/null || {
 }
 
 mkdir -p "$OUTPUT_DIR"
-echo "Creating Orchestrator material for $PROFILE in $OUTPUT_DIR"
+echo "Creating Orchestrator material for $PROFILE in $OUTPUT_DIR (versions: $VERSIONS)"
+
+# Files produced by THIS run (the upload step only touches these, so
+# profiles sharing an output dir don't re-upload each other's material)
+GENERATED=""
 
 ## ---- Component artifacts (module-image, empty payload) ---------------------
-PAYLOAD=$(mktemp)
-for v in v1 v2; do
+EMPTY_PAYLOAD=$(mktemp)
+for v in $VERSIONS; do
     for spec in $COMPONENTS; do
         CTYPE="${spec%%:*}"
         rest="${spec#*:}"
@@ -68,18 +111,19 @@ for v in v1 v2; do
         mender-artifact write module-image \
             --type "${CTYPE}-interface" \
             --compatible-types "$CTYPE" \
-            --file "$PAYLOAD" \
+            --file "$EMPTY_PAYLOAD" \
             --output-path "$OUTPUT_DIR/$NAME.mender" \
             --artifact-name "$NAME" 2>/dev/null
+        GENERATED="$GENERATED $OUTPUT_DIR/$NAME.mender"
         echo "  component artifact: $NAME.mender ($CTYPE)"
     done
 done
-rm -f "$PAYLOAD"
+rm -f "$EMPTY_PAYLOAD"
 
 ## ---- Manifests --------------------------------------------------------------
 # NOTE: no --artifact-name — the server requires the Artifact name to EQUAL
 # the manifest's `name`; manifest-gen uses the manifest name when omitted.
-for v in v1 v2; do
+for v in $VERSIONS; do
     MANIFEST_NAME="$PROFILE-$v"
     YAML="$OUTPUT_DIR/$MANIFEST_NAME.yaml"
     {
@@ -100,6 +144,7 @@ for v in v1 v2; do
     } > "$YAML"
     "$GEN" --output-path "$OUTPUT_DIR/$MANIFEST_NAME.mender" \
         --system-type "$SYSTEM_TYPE" "$YAML" > /dev/null
+    GENERATED="$GENERATED $OUTPUT_DIR/$MANIFEST_NAME.mender"
     echo "  manifest: $MANIFEST_NAME.mender"
 done
 
@@ -113,7 +158,7 @@ fi
 
 echo ""
 echo "Uploading to $MENDER_URL ..."
-for f in "$OUTPUT_DIR"/*.mender; do
+for f in $GENERATED; do
     name=$(basename "$f" .mender)
     size=$(stat -f%z "$f" 2>/dev/null || stat -c%s "$f")
     case "$name" in

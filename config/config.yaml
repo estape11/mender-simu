@@ -283,6 +283,9 @@ industries:
         initial_version: "pwr-fw-v1"
         attrs: { bus: "modbus-tcp" }
 
+# Demo ATEC (drones + UGV, perfiles uas_system / ugv_system, fault injection):
+# ver config/config.atec-demo.yaml y docs/demo-atec-plan.md.
+
 # Simulated error messages for failed updates
 error_messages:
   - "Kernel panic: VFS: Unable to mount root fs on unknown-block(0,0)"
