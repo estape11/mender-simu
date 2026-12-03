@@ -279,25 +279,25 @@ function build(cfg) {
   const srvSt = el('text', { x: SRV[0], y: SRV[1] + 128, 'font-size': 21, 'font-weight': 700, fill: C.navy2, 'text-anchor': 'middle' }, layer);
 
   // ---------- Manifest card
-  const MAN = el('g', { transform: 'translate(70,430)', opacity: 0 }, layer);
+  const MAN = el('g', { transform: 'translate(52,430)', opacity: 0 }, layer);
   // Columns: COMPONENT TYPE · CURRENT (installed on the device now) · TARGET (manifest) · ORDER
-  const MW = 470;
+  const MW = 492;
   const manRect = el('rect', { x: 0, y: 0, width: MW, height: 500, rx: 16, fill: C.white, stroke: C.navy, 'stroke-width': 3, filter: 'url(#shadow)' }, MAN);
   el('rect', { x: 0, y: 0, width: MW, height: 56, rx: 16, fill: C.navy }, MAN);
   el('rect', { x: 0, y: 34, width: MW, height: 22, fill: C.navy }, MAN);
   const manTitle = el('text', { x: 20, y: 38, 'font-size': 24, 'font-weight': 700, fill: C.white }, MAN);
   el('text', { x: 20, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray }, MAN, 'COMPONENT TYPE');
-  el('text', { x: 276, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray, 'text-anchor': 'end' }, MAN, 'CURRENT');
-  el('text', { x: 394, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray, 'text-anchor': 'end' }, MAN, 'TARGET');
-  el('text', { x: 450, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray, 'text-anchor': 'end' }, MAN, 'ORDER');
+  el('text', { x: 268, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray, 'text-anchor': 'end' }, MAN, 'CURRENT');
+  el('text', { x: 390, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray, 'text-anchor': 'end' }, MAN, 'TARGET');
+  el('text', { x: 472, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray, 'text-anchor': 'end' }, MAN, 'ORDER');
   const manRows = [];
   for (let i = 0; i < 10; i++) {
     const g = el('g', { transform: `translate(12,${96 + i * 38})` }, MAN);
     const r = el('rect', { x: 0, y: 0, width: MW - 24, height: 32, rx: 8, fill: C.tint }, g);
     const t1 = el('text', { x: 10, y: 22, 'font-size': 15, 'font-weight': 700, fill: C.ink }, g);
-    const tc = el('text', { x: 264, y: 22, 'font-size': 14, 'font-weight': 700, fill: C.navy2, 'text-anchor': 'end' }, g);
-    const t2 = el('text', { x: 382, y: 22, 'font-size': 14, 'font-weight': 700, fill: C.navy, 'text-anchor': 'end' }, g);
-    const t3 = el('text', { x: 438, y: 22, 'font-size': 15, fill: C.navy2, 'text-anchor': 'end' }, g);
+    const tc = el('text', { x: 256, y: 22, 'font-size': 14, 'font-weight': 700, fill: C.navy2, 'text-anchor': 'end' }, g);
+    const t2 = el('text', { x: 378, y: 22, 'font-size': 14, 'font-weight': 700, fill: C.navy, 'text-anchor': 'end' }, g);
+    const t3 = el('text', { x: 460, y: 22, 'font-size': 15, fill: C.navy2, 'text-anchor': 'end' }, g);
     manRows.push({ g, r, t1, tc, t2, t3 });
   }
   const manNote = el('text', { x: 20, y: 486, 'font-size': 16, fill: C.navy2 }, MAN);
