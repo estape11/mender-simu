@@ -21,7 +21,7 @@ animation uses the real Mender UI theme (primary `#337a87`, secondary
 | **Demo** | *Full story* or a single chapter. Playback stops on the last frame of the selection (play again restarts it). Keys `1`–`5`; `0` returns to *Full story*. |
 | **Drone** | LIDAR (`UAS-0142`), RADAR (`UAS-0162`) or EO/IR (`UAS-0182`). Changes payload, system type, manifests and the affected fleet group. |
 | **UGV** | `light` (Lancer-class on a Ranger XD 1500, 9 modules, with launcher) or `logistics` (LMTV retrofit kit, convoy, 7 modules). |
-| ⏮ ⏭ | Previous / next chapter (`↑` / `↓`). |
+| ⏮ · **Next chapter ⏭** | Previous / next chapter (`↑` / `↓`). With a chapter selected, the selection moves with it and playback resumes; the button turns green when the current chapter has reached its last frame. |
 | −5s / +5s | Back / forward (`←` / `→`). |
 | ▶ / ⏸ | Play / pause (`space`). |
 | Slider | Drag to any instant; the amber marks are the chapters. |
@@ -55,7 +55,10 @@ picks variants, `?capture` hides the bar (for video export through
 Pill colour code: light grey = current version, untouched; white with "…"
 = installing; dark = updated; red with ✗ = commit failed; amber = restored
 by rollback. The vehicle icon takes the colour of the outcome (amber on
-rollback, green once converged).
+rollback, green once converged). Rotors and wheels turn only while the
+vehicle is `mission-ready`: they stop as soon as the update starts and
+stay still while `grounded`, exactly like a vehicle that is not cleared
+to move. They keep turning while the animation is paused.
 
 ## Chapter 1 · Anatomy of a drone (0:00–0:09)
 

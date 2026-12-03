@@ -10,6 +10,7 @@
   #bar select, #bar button { background: #7a2a5e; color: #fff; border: 1px solid #a05a88; border-radius: 4px; padding: 6px 9px; font: 13px Lato, Arial, sans-serif; cursor: pointer; }
   #bar button:hover, #bar select:hover { background: #8e3a70; }
   #bar button.play { min-width: 44px; font-weight: 700; }
+  #bar button.hot { background: #009e73; border-color: #00b583; font-weight: 700; }
   #bar label { opacity: .75; font-size: 11px; text-transform: uppercase; letter-spacing: .3px; margin-left: 6px; }
   #scrubwrap { flex: 1; position: relative; height: 28px; display: flex; align-items: center; }
   #scrub { width: 100%; margin: 0; accent-color: #fff; }
@@ -29,7 +30,7 @@
   <button id="bBack" title="back 5 s (←)">−5s</button>
   <button id="bPlay" class="play" title="play / pause (space)">⏸</button>
   <button id="bFwd" title="forward 5 s (→)">+5s</button>
-  <button id="bNext" title="next chapter (↓)">⏭</button>
+  <button id="bNext" title="next chapter (↓)">Next chapter ⏭</button>
   <div id="scrubwrap"><div id="marks"></div><input id="scrub" type="range" min="0" max="66" step="0.05" value="0"></div>
   <span id="time">00:00 / 01:06</span>
   <span id="chap"></span>
@@ -116,6 +117,9 @@ function caption(cap, list, t) {
 }
 
 // ---- Icons --------------------------------------------------------------
+// Ambient clock for rotors/wheels: advances every frame, even while paused or held at the
+// end of a chapter, so the vehicles never freeze. In capture mode it follows t (see renderAt).
+let clock = 0;
 function drone(parent, x, y, s = 1) {
   const g = el('g', { transform: `translate(${x},${y}) scale(${s})` }, parent);
   const arms = el('g', {}, g);
@@ -133,7 +137,7 @@ function drone(parent, x, y, s = 1) {
   el('circle', { cx: 0, cy: 0, r: 6, fill: C.white }, g);
   return {
     g, body, arms, payload,
-    spin(t, on = true) { rotors.forEach((b, i) => b.setAttribute('transform', `rotate(${on ? (t * 120 * (i % 3 ? 1 : -1) + i * 45) % 360 : 30 + i * 60})`)); },
+    spin(t, on = true) { rotors.forEach((b, i) => b.setAttribute('transform', `rotate(${on ? (clock * 120 * (i % 3 ? 1 : -1) + i * 45) % 360 : 30 + i * 60})`)); },
     color(c) {
       body.setAttribute('fill', c); payload.setAttribute('fill', c);
       arms.querySelectorAll('line').forEach(l => l.setAttribute('stroke', c));
@@ -158,7 +162,7 @@ function ugv(parent, x, y, s = 1) {
   });
   return {
     g,
-    spin(t, on = true) { wheels.forEach(w => w.setAttribute('transform', `rotate(${on ? (t * 200) % 360 : 0})`)); },
+    spin(t, on = true) { wheels.forEach(w => w.setAttribute('transform', `rotate(${on ? (clock * 200) % 360 : 0})`)); },
     color(c) { parts.forEach(p => p.setAttribute('fill', c)); },
   };
 }
@@ -468,23 +472,24 @@ function build(cfg) {
     if (inDrone) {
       paintSystem(t, DR, inRun2 ? S2 : S1, inRun2 && dr2Done && t < 40, inRun2 ? v => v.replace(/-v2$/, '-v2.1') : v => v);
       const failing = t >= S1.win[PL][1] && t < S1.end;
-      DR.icon.spin(t, t < S1.win[PL][1] || inRun2);
       DR.icon.color(inRun2 ? (dr2Done ? C.ok : C.navy) : (failing || (dr1Done && !inRun2) ? C.warn : C.navy));
       txt(siteL, `UAS-${T} · System device (tier: system) · system_type: ${DRN.sys}`);
       const mf = inRun2 && dr2Done ? `${DRN.sys}-v2.1` : `${DRN.sys}-v1`;
       txt(siteManifest, 'installed manifest: ' + mf); siteManifest.setAttribute('fill', mf.endsWith('v2.1') ? C.ok : C.navy2);
       const ms = inRun2 ? (dr2Done ? 'mission-ready' : t >= S2.t0 ? 'updating' : 'grounded') : (t < S1.t0 ? 'mission-ready' : t < S1.end ? 'updating' : 'grounded');
       txt(siteStatus, 'mission_status: ' + ms); siteStatus.setAttribute('fill', ms === 'mission-ready' ? C.ok : ms === 'grounded' ? C.bad : C.navy2);
+      DR.icon.spin(t, ms === 'mission-ready');   // rotors only when flyable: still while updating or grounded
       if (dr2Done && t < 40) set(siteBox, { stroke: C.ok, 'stroke-width': 3 + 2 * (0.5 + 0.5 * Math.sin(t * 5)) });
       else if (dr1Done && !inRun2) set(siteBox, { stroke: C.warn, 'stroke-width': 3 });
       else set(siteBox, { stroke: C.navy, 'stroke-width': 3 });
     } else {
       paintSystem(t, UG, S3, ugDone);
-      UG.icon.spin(t, true); UG.icon.color(ugDone ? C.ok : C.navy);
+      UG.icon.color(ugDone ? C.ok : C.navy);
       txt(siteL, `${UGC.id} · System device (tier: system) · system_type: ${UGC.sys}`);
       txt(siteManifest, 'installed manifest: ' + (ugDone ? `${UGC.sys}-v2` : `${UGC.sys}-v1`)); siteManifest.setAttribute('fill', ugDone ? C.ok : C.navy2);
       const ms = t < S3.t0 || ugDone ? 'mission-ready' : 'updating';
       txt(siteStatus, 'mission_status: ' + ms); siteStatus.setAttribute('fill', ms === 'mission-ready' ? C.ok : C.navy2);
+      UG.icon.spin(t, ms === 'mission-ready');   // wheels still while the kit is being updated
       if (ugDone && t < 56.8) set(siteBox, { stroke: C.ok, 'stroke-width': 3 + 2 * (0.5 + 0.5 * Math.sin(t * 5)) });
       else set(siteBox, { stroke: C.navy, 'stroke-width': 3 });
     }
@@ -543,7 +548,7 @@ function build(cfg) {
 const q = new URLSearchParams(location.search);
 const cfg = { drone: q.get('drone') || 'lidar', ugv: q.get('ugv') || 'light' };
 let render = build(cfg);
-window.DURATION = D; window.renderAt = t => render(t);
+window.DURATION = D; window.renderAt = t => { clock = t; return render(t); };
 
 const $ = id => document.getElementById(id);
 const selDemo = $('selDemo'), scrub = $('scrub'), timeEl = $('time'), chapEl = $('chap'), bPlay = $('bPlay');
@@ -563,9 +568,10 @@ function seek(x) { t = clamp(x, 0, D - 0.001); draw(); }
 function draw() {
   render(t); scrub.value = t; txt(timeEl, `${fmt(t)} / ${fmt(D)}`);
   txt(chapEl, chapterAt(t).label); bPlay.textContent = playing ? '⏸' : '▶';
+  $('bNext').classList.toggle('hot', !playing && t >= range[1] - 0.01 && selDemo.value !== 'all');
 }
 function tick(now) {
-  const dt = (now - last) / 1000; last = now;
+  const dt = (now - last) / 1000; last = now; clock += dt;
   if (playing) {
     t += dt * speed;
     // End of the selected range: hold the last frame (live demo) unless ?loop (kiosk).
@@ -581,8 +587,15 @@ $('selSpeed').onchange = e => { speed = parseFloat(e.target.value); };  // '1.5�
 function togglePlay() { if (!playing && t >= range[1] - 0.01) t = range[0]; playing = !playing; }
 bPlay.onclick = () => { togglePlay(); draw(); };
 $('bBack').onclick = () => seek(t - 5); $('bFwd').onclick = () => seek(t + 5);
-$('bPrev').onclick = () => { const c = chapterAt(t); seek(t - c.a > 1.5 ? c.a : Math.max(0, c.a - 0.01) === 0 ? 0 : chapterAt(c.a - 0.01).a); };
-$('bNext').onclick = () => { const c = chapterAt(t); seek(c.b >= D ? 0 : c.b); };
+// Chapter navigation. With a single chapter selected the selection follows (so ⏭ at the held
+// last frame plays the next chapter); in Full story it just seeks. Always resumes playback.
+const CH = CHAPTERS.slice(1);
+function goChapter(c) {
+  if (selDemo.value !== 'all') { range = [c.a, c.b]; selDemo.value = c.key; }
+  t = c.a; playing = true; last = performance.now(); draw();
+}
+$('bPrev').onclick = () => { const c = chapterAt(t), i = CH.indexOf(c); goChapter(t - c.a > 1.5 || i <= 0 ? c : CH[i - 1]); };
+$('bNext').onclick = () => { const i = CH.indexOf(chapterAt(t)); goChapter(CH[(i + 1) % CH.length]); };
 $('bFull').onclick = () => { const a = $('app'); document.fullscreenElement ? document.exitFullscreen() : a.requestFullscreen(); };
 scrub.oninput = e => seek(parseFloat(e.target.value));
 document.addEventListener('keydown', e => {

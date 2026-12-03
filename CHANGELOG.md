@@ -12,8 +12,10 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
 
 - Animación ATEC (`demo-atec-animation-v3.html`): al terminar el capítulo o
   la historia se detiene en el último frame en vez de repetir en bucle
-  (presentación en vivo); `?loop` conserva el modo kiosco; docs del
-  reproductor con `?demo=c1&t=0` para abrir pausada (#56).
+  (presentación en vivo) con botón **Next chapter** que sigue al siguiente;
+  hélices y ruedas giran solo en `mission-ready` (quietas durante el update
+  y en `grounded`) y no se congelan al pausar; `?loop` conserva el modo
+  kiosco; docs del reproductor con `?demo=c1&t=0` para abrir pausada (#56).
 
 ### Added
 

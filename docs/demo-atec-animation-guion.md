@@ -23,7 +23,7 @@ Todo lo que aparece es lo que hace el simulador con
 | **Demo** | *Full story* o un capítulo suelto (*1 · Anatomy of a drone* … *5 · Fleet*). Al terminar la selección se detiene en el último frame (play la reproduce de nuevo). Teclas `1`–`5`; `0` vuelve a *Full story*. |
 | **Drone** | LIDAR (`UAS-0142`), RADAR (`UAS-0162`) o EO/IR (`UAS-0182`). Cambia payload, system type, manifests y el grupo de flota afectado. |
 | **UGV** | `light` (clase Lancer sobre Ranger XD 1500, 9 módulos, con lanzador) o `logistics` (kit retrofit LMTV, convoy, 7 módulos). |
-| ⏮ ⏭ | Capítulo anterior / siguiente (`↑` / `↓`). |
+| ⏮ · **Next chapter ⏭** | Capítulo anterior / siguiente (`↑` / `↓`). Con un capítulo seleccionado, la selección se mueve con él y sigue reproduciendo; el botón se pone verde cuando el capítulo actual llegó a su último frame. |
 | −5s / +5s | Retroceder / adelantar (`←` / `→`). |
 | ▶ / ⏸ | Play / pausa (`espacio`). |
 | Barra | Arrastrar para ir a cualquier instante; las marcas amarillas son los capítulos. |
@@ -60,6 +60,10 @@ Código de colores de una pill: gris claro = versión actual sin tocar;
 blanco con "…" = instalando; oscuro = actualizada; rojo con ✗ = falló el
 commit; ámbar = restaurada por rollback. El icono del vehículo se tiñe del
 mismo color que el resultado (ámbar en rollback, verde al converger).
+Hélices y ruedas giran solo mientras el vehículo está `mission-ready`: se
+detienen apenas empieza el update y siguen quietas en `grounded`, como un
+vehículo sin autorización para moverse. Siguen girando aunque la animación
+esté pausada.
 
 ## Capítulo 1 · Anatomía del dron (0:00–0:09)
 
