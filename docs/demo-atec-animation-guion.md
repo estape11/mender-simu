@@ -20,7 +20,7 @@ Todo lo que aparece es lo que hace el simulador con
 
 | Control | Qué hace |
 |---|---|
-| **Demo** | *Full story* o un capítulo suelto (*1 · Anatomy of a drone* … *5 · Fleet*; queda en bucle dentro del capítulo). Teclas `1`–`5`; `0` vuelve a *Full story*. |
+| **Demo** | *Full story* o un capítulo suelto (*1 · Anatomy of a drone* … *5 · Fleet*). Al terminar la selección se detiene en el último frame (play la reproduce de nuevo). Teclas `1`–`5`; `0` vuelve a *Full story*. |
 | **Drone** | LIDAR (`UAS-0142`), RADAR (`UAS-0162`) o EO/IR (`UAS-0182`). Cambia payload, system type, manifests y el grupo de flota afectado. |
 | **UGV** | `light` (clase Lancer sobre Ranger XD 1500, 9 módulos, con lanzador) o `logistics` (kit retrofit LMTV, convoy, 7 módulos). |
 | ⏮ ⏭ | Capítulo anterior / siguiente (`↑` / `↓`). |
@@ -30,9 +30,11 @@ Todo lo que aparece es lo que hace el simulador con
 | Speed | 0.5× para narrar con calma, 2× para repasar. |
 | ⛶ | Pantalla completa (`f`). |
 
-Por URL: `?t=22` congela un frame, `?demo=c2` abre en un capítulo,
+Por URL: `?t=22` abre pausada en ese frame, `?demo=c2` abre en un capítulo
+(`?demo=c1&t=0` = capítulo 1, pausada, lista para presentar), `?loop` repite
+la selección en vez de detenerse al final (modo kiosco),
 `?drone=radar&ugv=logistics` elige variantes, `?capture` oculta la barra
-(para exportar video con `capture.py` vía `window.renderAt(t)`).
+(para exportar video vía `window.renderAt(t)`).
 
 ## Qué hay en pantalla (todo el tiempo)
 

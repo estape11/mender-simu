@@ -552,7 +552,9 @@ CHAPTERS.slice(1).forEach(c => { const m = document.createElement('i'); m.style.
   const b = document.createElement('b'); b.style.left = (c.a / D * 100) + '%'; b.textContent = c.label.split(' ')[0]; $('marks').appendChild(b); });
 $('selDrone').value = cfg.drone; $('selUgv').value = cfg.ugv;
 
+// ?t=<s> opens paused on that frame; ?loop restarts the range instead of holding the last frame.
 let t = q.has('t') ? parseFloat(q.get('t')) : 0, playing = !q.has('t') && !q.has('capture'), speed = 1, range = [0, D], last = performance.now();
+const loop = q.has('loop');
 if (q.has('capture')) document.body.classList.add('capture');
 const chapterAt = x => CHAPTERS.slice(1).find(c => x >= c.a && x < c.b) || CHAPTERS[CHAPTERS.length - 1];
 const fmt = x => `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
@@ -564,14 +566,20 @@ function draw() {
 }
 function tick(now) {
   const dt = (now - last) / 1000; last = now;
-  if (playing) { t += dt * speed; if (t >= range[1]) t = range[0]; }
+  if (playing) {
+    t += dt * speed;
+    // End of the selected range: hold the last frame (live demo) unless ?loop (kiosk).
+    if (t >= range[1]) { if (loop) t = range[0]; else { t = range[1] - 0.001; playing = false; } }
+  }
   draw(); requestAnimationFrame(tick);
 }
 selDemo.onchange = e => { setRange(e.target.value); t = range[0]; playing = true; };
 $('selDrone').onchange = e => { cfg.drone = e.target.value; render = build(cfg); draw(); };
 $('selUgv').onchange = e => { cfg.ugv = e.target.value; render = build(cfg); draw(); };
 $('selSpeed').onchange = e => { speed = parseFloat(e.target.value); };  // '1.5×' -> 1.5
-bPlay.onclick = () => { playing = !playing; draw(); };
+// Play at the held last frame restarts the range.
+function togglePlay() { if (!playing && t >= range[1] - 0.01) t = range[0]; playing = !playing; }
+bPlay.onclick = () => { togglePlay(); draw(); };
 $('bBack').onclick = () => seek(t - 5); $('bFwd').onclick = () => seek(t + 5);
 $('bPrev').onclick = () => { const c = chapterAt(t); seek(t - c.a > 1.5 ? c.a : Math.max(0, c.a - 0.01) === 0 ? 0 : chapterAt(c.a - 0.01).a); };
 $('bNext').onclick = () => { const c = chapterAt(t); seek(c.b >= D ? 0 : c.b); };
@@ -579,7 +587,7 @@ $('bFull').onclick = () => { const a = $('app'); document.fullscreenElement ? do
 scrub.oninput = e => seek(parseFloat(e.target.value));
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') e.target.blur();
-  if (e.code === 'Space') { e.preventDefault(); playing = !playing; }
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
   else if (e.code === 'ArrowLeft') seek(t - 5); else if (e.code === 'ArrowRight') seek(t + 5);
   else if (e.code === 'ArrowUp') { e.preventDefault(); $('bPrev').click(); } else if (e.code === 'ArrowDown') { e.preventDefault(); $('bNext').click(); }
   else if (e.key === 'f') $('bFull').click();

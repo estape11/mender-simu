@@ -8,6 +8,13 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
 
 ## [Unreleased]
 
+### Changed
+
+- Animación ATEC (`demo-atec-animation-v3.html`): al terminar el capítulo o
+  la historia se detiene en el último frame en vez de repetir en bucle
+  (presentación en vivo); `?loop` conserva el modo kiosco; docs del
+  reproductor con `?demo=c1&t=0` para abrir pausada (#56).
+
 ### Added
 
 - Flota de la demo ATEC como System devices (#55): campo `profile:` para

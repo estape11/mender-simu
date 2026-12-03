@@ -18,7 +18,7 @@ animation uses the real Mender UI theme (primary `#337a87`, secondary
 
 | Control | What it does |
 |---|---|
-| **Demo** | *Full story* or a single chapter (loops inside the chapter). Keys `1`–`5`; `0` returns to *Full story*. |
+| **Demo** | *Full story* or a single chapter. Playback stops on the last frame of the selection (play again restarts it). Keys `1`–`5`; `0` returns to *Full story*. |
 | **Drone** | LIDAR (`UAS-0142`), RADAR (`UAS-0162`) or EO/IR (`UAS-0182`). Changes payload, system type, manifests and the affected fleet group. |
 | **UGV** | `light` (Lancer-class on a Ranger XD 1500, 9 modules, with launcher) or `logistics` (LMTV retrofit kit, convoy, 7 modules). |
 | ⏮ ⏭ | Previous / next chapter (`↑` / `↓`). |
@@ -28,9 +28,11 @@ animation uses the real Mender UI theme (primary `#337a87`, secondary
 | Speed | 0.5× to narrate calmly, 2× to recap. |
 | ⛶ | Full screen (`f`). |
 
-By URL: `?t=22` freezes a frame, `?demo=c2` opens on a chapter,
-`?drone=radar&ugv=logistics` picks variants, `?capture` hides the bar (for
-video export through `window.renderAt(t)`).
+By URL: `?t=22` opens paused on that frame, `?demo=c2` opens on a chapter
+(`?demo=c1&t=0` = chapter 1, paused, ready to present), `?loop` restarts the
+selection instead of holding the last frame (kiosk), `?drone=radar&ugv=logistics`
+picks variants, `?capture` hides the bar (for video export through
+`window.renderAt(t)`).
 
 ## What is on screen (all the time)
 

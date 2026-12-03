@@ -18,7 +18,9 @@ seguidos en la misma pantalla.
 - Flota del grupo `uas-lidar` en `uas-lidar-v1` (si se ensayó antes, reset
   rápido de `docs/demo-atec.md` §6).
 - Navegador con **5 pestañas** en este orden:
-  1. Animación: `demo-atec-animation-v3.html?demo=c1` (pausada, 0:00).
+  1. Animación: `demo-atec-animation-v3.html?demo=c1&t=0` (`demo` elige el
+     capítulo, `t=0` la abre pausada en 0:00). Cada capítulo se detiene solo
+     en su último frame; `espacio` o ▶ lo reproduce de nuevo.
   2. Mender → Devices, filtro `system_type = uas-lidar` (6 drones).
   3. Mender → Devices → `UAS-0142` → tab **System** (11 componentes en v1).
   4. Mender → Releases → `uas-lidar-v2` (component types y orden).
