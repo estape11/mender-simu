@@ -90,7 +90,7 @@ industries:
 | UAS Airframe | quad-x | mac, tail_number | 400 KB/s |
 | UAS GCS | gcs | mac, station_id | 5000 KB/s |
 
-**Perfiles System (Mender Orchestrator)** — ver la sección [Systems](#systems-mender-orchestrator):
+**Perfiles System (Mender Orchestrator)** — ver la sección [Systems](#systems-mender-orchestrator) y, para la flota ATEC, `docs/demo-atec.md`:
 
 | Industria | System Type | Componentes | Identity |
 |-----------|-------------|-------------|----------|
@@ -98,6 +98,8 @@ industries:
 | grid_site | grid-monitoring-site | edge-gateway + 3 line-sensors + meteo | mac, site_id |
 | ev_vehicle | ev-platform | VCU + BMS + 2 inversores + ADAS | mac, vin |
 | charging_hub | ev-charging-hub | site controller + 4 charge points + potencia | mac, hub_id |
+| uas_lidar / uas_radar / uas_eo (`profile: uas_system`) | uas-lidar / uas-radar / uas-eo | mission computer + FC + 4 ESC + GNSS/INS + datalink + BMS + payload + cinético (11) | mac, tail_number |
+| ugv_light / ugv_logistics (`profile: ugv_system`) | ugv-light / ugv-logistics | autonomy compute + stack + DBW + lidar + radar 4D + EO/IR + comms + C2 + lanzador (10) / + mesh-radio (8) | mac, vehicle_id |
 
 **Notas:**
 - `device_type` es parte del inventory, no del identity

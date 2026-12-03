@@ -103,7 +103,7 @@ propia interface.
 | `NAV-{tail}` | `gnss-ins` | `nav-fw-v1` | 30 | ✓ | ✓ | ✓ |
 | `DL-{tail}` | `datalink-radio` | `dl-fw-v1` | 40 | ✓ | ✓ | ✓ |
 | `BMS-{tail}` | `battery-mgmt` | `bms-fw-v1` | 50 | ✓ | ✓ | ✓ |
-| `PL-{tail}` | `lidar-payload` / `radar-payload` / `eo-ir-payload` | `lidar-fw-v1` / `radar-fw-v1` / `eoir-fw-v1` | 60 | L | R | E |
+| `PL-{tail}` | `lidar-payload` / `radar-payload` / `eo-ir-payload` | `uas-lidar-fw-v1` / `uas-radar-fw-v1` / `uas-eoir-fw-v1` | 60 | L | R | E |
 | `KIN-{tail}` | `kinetic-system` (efector / release) | `kin-fw-v1` | 70 | ✓ | ✓ | ✓ |
 
 | Industria (YAML) | `system_type` | `device_type` | Tails | Count sugerido |
@@ -134,9 +134,9 @@ como módulos independientes, igual que Forterra vende sus "mission modules".
 | `EC-{id}` | `autonomy-compute` (system; `vendor_ref: FC180`) | `ec-os-v1` | 10 | ✓ | ✓ |
 | `AD-{id}` | `autonomy-stack` (`vendor_ref: AutoDrive`) | `autodrive-v1` | 20 | ✓ | ✓ |
 | `DBW-{id}` | `drive-by-wire` | `dbw-fw-v1` | 30 | ✓ | ✓ |
-| `LD-{id}-{n}` | `lidar` | `lidar-fw-v1` | 40 | ×2 | ×1 |
-| `RD-{id}` | `radar-4d` | `radar-fw-v1` | 41 | ✓ | ✓ |
-| `CAM-{id}` | `eo-ir` | `eoir-fw-v1` | 42 | ✓ | – |
+| `LD-{id}-{n}` | `lidar` | `ugv-lidar-fw-v1` | 40 | ×2 | ×1 |
+| `RD-{id}` | `radar-4d` | `ugv-radar-fw-v1` | 41 | ✓ | ✓ |
+| `CAM-{id}` | `eo-ir` | `ugv-eoir-fw-v1` | 42 | ✓ | – |
 | `CM-{id}` | `comms-module` (`vendor_ref: Vektor`, mesh · LTE · SATCOM) | `vektor-v1` | 50 | ✓ | ✓ |
 | `MR-{id}` | `mesh-radio` (`vendor_ref: goTenna`) | `mesh-fw-v1` | 51 | – | ✓ |
 | `C2-{id}` | `c2-agent` (`vendor_ref: TerraLink`) | `terralink-v1` | 60 | ✓ | ✓ |
