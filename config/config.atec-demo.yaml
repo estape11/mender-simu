@@ -7,11 +7,13 @@
 #   - 2 estaciones de control (tier estandar) de contraste
 #
 # Credenciales: copiar este archivo a config/config.atec-demo.local.yaml
-# (gitignoreado) y rellenar tenant_token y personal_access_token del MISMO
-# tenant (enterprise, max_system_devices >= 26).
+# (gitignoreado) y rellenar tenant_token (enterprise, max_system_devices
+# >= 26). personal_access_token es opcional: sin PAT los devices quedan
+# Pending y se aceptan en la UI; el material se sube con el JWT de
+# mender-cli (~/.cache/mender/authtoken). Runbook completo: docs/demo-atec.md
 #
 # Material (manifests v1/v2/v2.1 + artifacts de componentes):
-#   VERSIONS="v1 v2 v2.1" TOKEN=<PAT> ./scripts/create-orchestrator-material.sh atec
+#   VERSIONS="v1 v2 v2.1" TOKEN=<PAT o JWT> ./scripts/create-orchestrator-material.sh atec
 # Correr:
 #   python -m mender_simulator -c config/config.atec-demo.local.yaml
 

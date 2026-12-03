@@ -12,8 +12,10 @@
 > `feat/atec-fleet`: `profile:`, perfiles `uas_system`/`ugv_system`,
 > `site_token_width` + `{tail}`, `fault_injection`, `mission_status`,
 > script de material con `VERSIONS` y target `atec`, y
-> `config/config.atec-demo.yaml`. Pendientes: runbook `docs/demo-atec.md`,
-> smoke contra el tenant de la demo (F2/F3) y F4.
+> `config/config.atec-demo.yaml`. **2026-12-02:** smoke completo contra el
+> tenant de la demo (ciclo Test → Fix → Test, 3 deployments), runbook
+> `docs/demo-atec.md` y guion de 5 minutos
+> `docs/demo-atec-presentacion-5min.md`. Pendiente: F4.
 
 ## 1. Qué pide la demo
 

@@ -18,7 +18,8 @@ Dos clases de dispositivo:
   `charging_hub`, y los de la demo ATEC (`uas_system` para los 3 tipos de
   dron, `ugv_system` para los 2 tipos de UGV; varias industrias comparten un
   perfil de código vía `profile:`). Ver **`docs/orchestrator-simulation.md`**
-  y **`docs/demo-atec-plan.md`** (config lista: `config/config.atec-demo.yaml`).
+  y **`docs/demo-atec-plan.md`** (config lista: `config/config.atec-demo.yaml`;
+  runbook validado contra el tenant: `docs/demo-atec.md`).
 
 ## Setup y comandos
 

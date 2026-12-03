@@ -28,7 +28,11 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
   tema y logo oficiales de Mender, variantes de dron y UGV; v1 consola, v2
   esquema) con guion en inglés (`demo-atec-animation-script.md`) y
   español (`demo-atec-animation-guion.md`); `ugv-light` alineado con la
-  spec pública del Lancer de Forterra.
+  spec pública del Lancer de Forterra. Runbook `docs/demo-atec.md` (flujo
+  validado contra Hosted Mender sin PAT: JWT de `mender-cli`, grupos
+  dinámicos, deployments v2 con `filter_id`, reset entre ensayos, gotchas
+  de la API) y guion de presentación de 5 minutos que alterna animación y
+  UI (`docs/demo-atec-presentacion-5min.md`).
 
 - Plan de nuevas simulaciones Orchestrator para la demo ATEC del 3-dic-2026
   (`docs/demo-atec-plan.md`): flota de 3 tipos de dron (LIDAR / RADAR /
