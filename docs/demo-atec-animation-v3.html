@@ -428,7 +428,7 @@ function build(cfg) {
     if (st === 'failed') {
       // While the rollback runs: the rejected version in red. Once settled, the component is
       // back on its previous version (it never committed v2) and the red mark is the trace.
-      if (settled) { box.p.set(vFrom, '#fff3e6', C.warnText, C.warn); txt(box.note, 'commit failed · still on v1'); }
+      if (settled) { box.p.set(vFrom, '#fff3e6', C.warnText, C.warn); txt(box.note, 'failed · kept v1'); }
       else { box.p.set(vTo, '#f7e7e5', C.bad, C.bad); txt(box.note, 'commit failed'); }
       box.note.setAttribute('fill', C.bad);
       set(box.box, { stroke: C.bad, 'stroke-width': settled ? 3 : 4 }); box.xk.setAttribute('opacity', 1); return;
