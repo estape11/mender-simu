@@ -80,8 +80,8 @@ pausar: el ritmo lo lleva la animación.
 > "Watch the order: host first, then each component over its bus. And
 > here the LIDAR payload fails to commit. The orchestrator does not leave
 > the drone half-done: it undoes, in reverse order, everything it had
-> already updated. The drone returns exactly to the previous baseline and is
-> marked grounded. No drone flies with half an update."
+> already updated. The drone returns exactly to the previous baseline and
+> keeps operating as before. No drone is ever left with half an update."
 
 **Capacidad:** recovery from an unsuccessful update.
 

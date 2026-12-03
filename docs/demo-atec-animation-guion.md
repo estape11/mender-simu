@@ -97,7 +97,9 @@ por su bus, con la fila del manifest resaltada y el paquete recorriendo la
 línea. A los 18 s el payload LIDAR (`PL-0142`) **falla el commit**: caja
 roja, ✗. A los 20 s empieza el **rollback en orden inverso**: BMS, datalink,
 GNSS, ESC, flight controller y mission computer vuelven a v1 en ámbar. El
-dron queda ámbar, el server marca *failure* y `mission_status: grounded`.
+server marca *failure*; terminado el rollback el dron vuelve a ser un dron
+v1 normal: hélices girando, `mission_status: mission-ready · rolled back
+to uas-lidar-v1`. Solo las pills ámbar quedan como rastro de lo restaurado.
 
 **Qué decir.**
 > "El orden no es cosmético: el host primero, porque es quien orquesta;
@@ -106,8 +108,8 @@ dron queda ámbar, el server marca *failure* y `mission_status: grounded`.
 >
 > "Acá el payload no hace commit. El orchestrator no deja el dron a medias:
 > deshace, en orden inverso, todo lo que ya había actualizado. El dron
-> vuelve exactamente a `uas-lidar-v1`, un estado conocido, y queda marcado
-> *grounded*. Ningún dron vuela con media actualización."
+> vuelve exactamente a `uas-lidar-v1`, un estado conocido, y sigue operando
+> como antes del update. Ningún dron queda con media actualización."
 >
 > "Y el server registra el fallo con el culpable: el componente, la versión
 > que intentó y qué se restauró. Eso es lo que ve el auditor."

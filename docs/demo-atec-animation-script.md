@@ -91,8 +91,11 @@ computer first (new rootfs on partition B), then each component over its
 bus, with the manifest row highlighted and the packet running along the
 line. At 18 s the LIDAR payload (`PL-0142`) **fails to commit**: red box, ✗.
 At 20 s the **rollback in reverse order** starts: BMS, datalink, GNSS, ESCs,
-flight controller and mission computer go back to v1 in amber. The drone
-turns amber, the server records *failure* and `mission_status: grounded`.
+flight controller and mission computer go back to v1 in amber. The server
+records *failure*; once the rollback completes the drone is a normal v1
+drone again: rotors turning, `mission_status: mission-ready · rolled back
+to uas-lidar-v1`. Only the amber pills remain as the trace of what was
+restored.
 
 **Say.**
 > "The order is not cosmetic: the host first, because it orchestrates;
@@ -102,7 +105,8 @@ turns amber, the server records *failure* and `mission_status: grounded`.
 > "Here the payload does not commit. The orchestrator does not leave the
 > drone half-done: it undoes, in reverse order, everything it had already
 > updated. The drone returns exactly to `uas-lidar-v1`, a known state, and
-> is marked *grounded*. No drone flies with half an update."
+> keeps operating as it did before the update. No drone is ever left with
+> half an update."
 >
 > "And the server records the failure with the culprit: the component, the
 > version it tried, and what was restored. That is what the auditor sees."
