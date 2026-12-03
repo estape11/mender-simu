@@ -381,8 +381,9 @@ código de perfil con `profile: uas_system` / `profile: ugv_system`; la
 topología sigue siendo config. Soporte específico para el guion en vivo:
 `simulator.fault_injection` (fallo determinista por device + component_type
 + manifest, con presupuesto `times`) y el atributo `mission_status`
-(`updating` mientras aplica un manifest, `grounded` tras un rollback hasta
-el siguiente éxito). Plan, topologías y guion capacidad por capacidad:
+(`updating` mientras aplica un manifest, `mission-ready` en reposo; un
+rollback deja el system operativo en el manifest anterior y el fallo se
+consulta en el deployment, como en Mender real). Plan, topologías y guion capacidad por capacidad:
 `docs/demo-atec-plan.md`; config lista: `config/config.atec-demo.yaml`;
 material: `VERSIONS="v1 v2 v2.1" create-orchestrator-material.sh atec`.
 

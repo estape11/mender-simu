@@ -493,7 +493,7 @@ function build(cfg) {
       const rolledBack = (dr1Done && !inRun2) || (inRun2 && t < S2.t0);
       const ms = inRun2 ? (dr2Done ? 'mission-ready' : t >= S2.t0 ? 'updating' : 'mission-ready') : (t < S1.t0 ? 'mission-ready' : t < S1.end ? 'updating' : 'mission-ready');
       txt(siteStatus, 'mission_status: ' + ms + (rolledBack ? `  ·  rolled back to ${DRN.sys}-v1` : '')); siteStatus.setAttribute('fill', ms === 'mission-ready' ? C.ok : C.navy2);
-      DR.icon.spin(t, ms === 'mission-ready');   // rotors only when flyable: still while updating or grounded
+      DR.icon.spin(t, ms === 'mission-ready');   // rotors only when flyable: still while updating (incl. rollback)
       if (dr2Done && t < 40) set(siteBox, { stroke: C.ok, 'stroke-width': 3 + 2 * (0.5 + 0.5 * Math.sin(t * 5)) });
       else if (failing || (dr1Done && !inRun2)) set(siteBox, { stroke: C.warn, 'stroke-width': 3 });
       else set(siteBox, { stroke: C.navy, 'stroke-width': 3 });

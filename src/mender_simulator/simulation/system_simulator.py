@@ -41,10 +41,12 @@ ATTR_PREFIX = "mender-orchestrator-manifest."
 INSTALLED_MANIFEST_ATTR = "data-partition.mender-orchestrator-manifest.version"
 
 # Operational status of a system, reported in inventory (demo-friendly:
-# shows which systems stay available while others update).
+# shows which systems stay available while others update). Only the two
+# states a real fleet would report: a rollback leaves the system operational
+# on its previous manifest, so it is mission-ready again; the failure itself
+# is recorded where Mender records it, in the deployment (status + log).
 MISSION_READY = "mission-ready"
 MISSION_UPDATING = "updating"
-MISSION_GROUNDED = "grounded"
 
 
 class SystemDeviceSimulator(DeviceSimulator):
@@ -71,9 +73,9 @@ class SystemDeviceSimulator(DeviceSimulator):
             for entry in config.simulator.fault_injection
             if self._fault_targets_me(entry.get("device_id", ""))
         ]
-        # A system whose last manifest rolled back stays grounded until the
-        # next successful update (persisted via inventory_data).
-        self._grounded = device.inventory_data.get("mission_status") == MISSION_GROUNDED
+        # Older databases persisted a "grounded" mission_status after a
+        # rollback; the live value now comes from the property only.
+        device.inventory_data.pop("mission_status", None)
 
     def _fault_targets_me(self, device_id: str) -> bool:
         return device_id == self.device.device_id or device_id in set(
@@ -104,7 +106,7 @@ class SystemDeviceSimulator(DeviceSimulator):
     def mission_status(self) -> str:
         if self._current_deployment is not None:
             return MISSION_UPDATING
-        return MISSION_GROUNDED if self._grounded else MISSION_READY
+        return MISSION_READY
 
     def _inventory_extras(self) -> Dict[str, Any]:
         """Report system_type and per-component attributes.
@@ -350,8 +352,7 @@ class SystemDeviceSimulator(DeviceSimulator):
                 "from_version"
             ]
 
-        self._grounded = True
-        self.device.inventory_data["mission_status"] = MISSION_GROUNDED
+        # Back on the previous manifest: the system keeps operating as before.
         await self.db.save_device(self.device)
 
         error_message = (
@@ -394,7 +395,6 @@ class SystemDeviceSimulator(DeviceSimulator):
         await self.db.save_deployment_status(status)
 
         self.device.inventory_data["artifact_name"] = deployment.artifact_name
-        self._grounded = False
         await self.db.save_device(self.device)
 
         # Push inventory immediately so the System tab reflects the new state.

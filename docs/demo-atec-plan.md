@@ -119,8 +119,8 @@ la config.
 
 Atributos (no-realtime, ver `mender-inventory-not-realtime`): a nivel system
 `flight_hours`, `network_environment`/`link_type` (reutilizar lo de
-`uas_airframe`), `mission_status` (`mission-ready` / `updating` /
-`grounded`), `tpm_version`, `artifact_verification: signed-only`; por
+`uas_airframe`), `mission_status` (`mission-ready` / `updating`),
+`tpm_version`, `artifact_verification: signed-only`; por
 componente `serial_number`, `fw_build`, `payload_status` (`ok` /
 `needs-calibration`) en el payload, `cycle_count` en `battery-mgmt`.
 
@@ -230,8 +230,9 @@ Con `times: 1` + manifests `v2` y `v2.1` se obtiene el ciclo
 
 `SystemDeviceSimulator` publica `mission_status` en `_inventory_extras`:
 `updating` mientras `_current_deployment` no es `None`, `mission-ready` en
-reposo, `grounded` si el último deployment hizo rollback (hasta el próximo
-éxito). Empujar inventario al **inicio** de `_process_deployment` (además
+reposo. *(Revisado 2-dic: el estado `grounded` tras rollback se descartó;
+un rollback deja el system operativo en el manifest anterior y el fallo
+queda en el deployment, como en Mender real.)* Empujar inventario al **inicio** de `_process_deployment` (además
 del push al final que ya existe) para que el cambio se vea en la UI durante
 el update. Con el filtro `mission_status = mission-ready` en la UI se
 demuestra la capacidad 5 en vivo: los otros dos tipos de dron siguen

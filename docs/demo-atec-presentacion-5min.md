@@ -97,11 +97,15 @@ pausar: el ritmo lo lleva la animación.
 > is the record the auditor sees: who deployed what, when, and why it
 > failed."
 
-Pestaña 2 (Devices): filtro `mission_status = grounded` → solo `UAS-0142`;
-filtro `mission_status = mission-ready` → 25.
+Pestaña 3 (`UAS-0142`, tab System): los 11 componentes de vuelta en v1 y
+`mission_status: mission-ready`. Pestaña 2 (Devices): filtro
+`mission_status = mission-ready` → 26 de 26.
 
-> "And during all of this, twenty-five systems stayed mission-ready and
-> kept reporting. Only the affected one is grounded."
+> "And the drone itself is back on v1, intact and mission-ready: a
+> rollback restores a known-good state, it does not take the vehicle out of
+> service. During all of this the other twenty-five never stopped
+> reporting. The failure lives in the deployment record, where the auditor
+> looks for it."
 
 **Capacidad:** centralized visibility and auditability; continued
 availability of unaffected systems.

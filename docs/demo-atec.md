@@ -118,7 +118,7 @@ Resultado esperado (validado):
 
 | Deployment | Por device | Inventario después |
 |---|---|---|
-| `uas-lidar-v2` → grupo | 5 `success` · `UAS-0142` `failure` | `UAS-0142`: `artifact_name: uas-lidar-v1`, `mission_status: grounded`, componentes en v1; los otros 5 en v2 |
+| `uas-lidar-v2` → grupo | 5 `success` · `UAS-0142` `failure` | `UAS-0142`: `artifact_name: uas-lidar-v1`, `mission_status: mission-ready` (operativo en v1), componentes en v1; los otros 5 en v2 |
 | `uas-lidar-v2.1` → `UAS-0142` | `success` | v2.1, `mission-ready`, 11 componentes en v2.1 |
 | `uas-lidar-v2.1` → grupo | 5 `success` · `UAS-0142` `already-installed` | los 6 en v2.1, `mission-ready` |
 
@@ -133,8 +133,10 @@ Dónde está la evidencia de cada capacidad:
   por cada componente ya actualizado, en orden inverso. Por API:
   `GET /api/management/v1/deployments/deployments/<DEP>/devices/$D142/log`.
 - **Sistemas no afectados**: Devices → filtro `mission_status = mission-ready`
-  durante el rollout (25 de 26) y `mission_status = grounded` (solo
-  `UAS-0142`).
+  durante el rollout (los 20 que no reciben el deployment) y, al terminar,
+  26 de 26: el que hizo rollback vuelve a `mission-ready` en v1. Para ver
+  solo al que falló, Deployments → el deployment → lista por device
+  (`failure`), que es donde Mender registra el resultado.
 - **Baselines / versiones**: tab System del device (versión por componente)
   y filtro `mender-orchestrator-manifest.version` / `artifact_name`.
 - **Test-Fix-Test**: la lista de Deployments con los tres encadenados.

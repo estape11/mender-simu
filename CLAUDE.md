@@ -97,7 +97,9 @@ verde; sin verde no se mergea. Dependencias con cotas superiores en
   `simulator.fault_injection` (`device_id` acepta el `device_id` interno o
   un valor de identidad como `UAS-0142`; `times` es el presupuesto de fallos
   y se resetea al reiniciar). Los systems reportan `mission_status`
-  (`mission-ready` / `updating` / `grounded`).
+  (`mission-ready` / `updating`); tras un rollback vuelven a
+  `mission-ready` en el manifest anterior: el fallo queda en el deployment,
+  como en Mender real, no en el device.
 - **PRs apilados:** al mergear una pila de PRs (uno con base en la rama de
   otro), **verificar que `main` quede con el contenido esperado** — mergear el
   PR base no arrastra los commits de los apilados. Confirmá con
