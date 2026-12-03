@@ -10,6 +10,13 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
 
 ### Changed
 
+- `mission_status` de los systems ya no tiene el estado `grounded` (#57):
+  tras un rollback el system vuelve a `mission-ready` en el manifest
+  anterior, como un device real con Orchestrator; el resultado del update
+  (failure + log con el componente) queda en el deployment. Un
+  `mission_status: grounded` persistido por versiones anteriores se ignora.
+  Runbook, plan, guiones y `CLAUDE.md` alineados.
+
 - Animación ATEC (`demo-atec-animation-v3.html`): al terminar el capítulo o
   la historia se detiene en el último frame en vez de repetir en bucle
   (presentación en vivo) con botón **Next chapter** que sigue al siguiente;

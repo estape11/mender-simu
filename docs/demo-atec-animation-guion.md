@@ -56,7 +56,7 @@ la selección en vez de detenerse al final (modo kiosco),
   grises son los buses; la que se pone oscura con un paquete viajando es la
   que está en uso.
 - **Encima del box:** `installed manifest` (la versión del conjunto) y
-  `mission_status` (`mission-ready` / `updating` / `grounded`), los dos
+  `mission_status` (`mission-ready` / `updating`), los dos
   atributos de inventario que la consola usa para filtrar la flota.
 - **Abajo:** la banda de captions con el mensaje de cada momento.
 
@@ -65,8 +65,9 @@ blanco con "…" = instalando; oscuro = actualizada; rojo con ✗ = falló el
 commit; ámbar = restaurada por rollback. El icono del vehículo se tiñe del
 mismo color que el resultado (ámbar en rollback, verde al converger).
 Hélices y ruedas giran solo mientras el vehículo está `mission-ready`: se
-detienen apenas empieza el update y siguen quietas en `grounded`, como un
-vehículo sin autorización para moverse. Siguen girando aunque la animación
+detienen apenas empieza el update, siguen quietas durante el rollback y
+vuelven a girar cuando el vehículo está en un manifest consistente. Siguen
+girando aunque la animación
 esté pausada.
 
 ## Capítulo 1 · Anatomía del dron (0:00–0:09)

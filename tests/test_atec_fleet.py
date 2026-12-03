@@ -371,7 +371,8 @@ class TestFaultInjectionAndMissionStatus:
         assert simulator.mission_status == "mission-ready"
 
         # Test: v2 fails on the LIDAR payload, after the mission computer
-        # was already updated -> coordinated rollback, system grounded
+        # was already updated -> coordinated rollback; the system is back on
+        # v1 and operational (the failure lives in the deployment, not here)
         await simulator._process_deployment(self.deployment("uas-lidar-v2"))
 
         components = simulator.device.components_data
@@ -379,7 +380,7 @@ class TestFaultInjectionAndMissionStatus:
         assert components["MC-0142"]["version"] == "mc-os-v1"
         assert components["PL-0142"]["version"] == "uas-lidar-fw-v1"
         assert simulator.device.inventory_data["artifact_name"] == "uas-lidar-v1"
-        assert simulator.mission_status == "grounded"
+        assert simulator.mission_status == "mission-ready"
         messages = [log["message"] for log in simulator.deployments_client.logs]
         assert any("PL-0142" in m and "lidar-payload" in m for m in messages)
         assert any("Rollback: component MC-0142" in m for m in messages)
@@ -423,13 +424,15 @@ class TestFaultInjectionAndMissionStatus:
         assert seen[0] == "updating"
         assert seen[-1] == "mission-ready"
 
-    def test_grounded_state_restored_from_inventory(self):
+    def test_stale_grounded_status_in_db_is_ignored(self):
+        # Databases written before #57 may carry mission_status=grounded.
         simulator = self.make_simulator()
         simulator.device.inventory_data["mission_status"] = "grounded"
         restored = SystemDeviceSimulator(
             simulator.device, simulator.profile, simulator.config, db=FakeDB()
         )
-        assert restored.mission_status == "grounded"
+        assert restored.mission_status == "mission-ready"
+        assert "mission_status" not in restored.device.inventory_data
 
 
 class TestAtecDemoConfig:

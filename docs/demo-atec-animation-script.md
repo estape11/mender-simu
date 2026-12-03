@@ -53,7 +53,7 @@ picks variants, `?capture` hides the bar (for video export through
   its order badge and a *pill* with the installed version. Grey lines are
   the buses; the one that turns dark with a packet travelling is in use.
 - **Above the box:** `installed manifest` (the version of the whole set) and
-  `mission_status` (`mission-ready` / `updating` / `grounded`), the two
+  `mission_status` (`mission-ready` / `updating`), the two
   inventory attributes the console uses to filter the fleet.
 - **Bottom:** the caption band with the key message of the moment.
 
@@ -61,9 +61,9 @@ Pill colour code: light grey = current version, untouched; white with "…"
 = installing; dark = updated; red with ✗ = commit failed; amber = restored
 by rollback. The vehicle icon takes the colour of the outcome (amber on
 rollback, green once converged). Rotors and wheels turn only while the
-vehicle is `mission-ready`: they stop as soon as the update starts and
-stay still while `grounded`, exactly like a vehicle that is not cleared
-to move. They keep turning while the animation is paused.
+vehicle is `mission-ready`: they stop as soon as the update starts, stay
+still through the rollback, and turn again once the vehicle is back on a
+consistent manifest. They keep turning while the animation is paused.
 
 ## Chapter 1 · Anatomy of a drone (0:00–0:09)
 
