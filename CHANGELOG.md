@@ -15,7 +15,18 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
   anterior, como un device real con Orchestrator; el resultado del update
   (failure + log con el componente) queda en el deployment. Un
   `mission_status: grounded` persistido por versiones anteriores se ignora.
-  Runbook, plan, guiones y `CLAUDE.md` alineados.
+  Runbook, plan, guiones y `CLAUDE.md` alineados. Además, de la auditoría
+  del tier System: el rollback empuja inventario de inmediato (antes el
+  server mostraba `updating` hasta el siguiente poll); un 401 en el push
+  previo al update ya no se traga (se re-autentica); `fault_injection`
+  valida que `device_id` / `component_type` / `artifact_name` sean strings
+  y el orchestrator avisa al arrancar si una entrada no apunta a ningún
+  system; `profile:` se valida contra los perfiles conocidos; los perfiles
+  `uas_system` / `ugv_system` ya no escriben `mission_status` y su estado
+  (horas de vuelo, odómetro, `link_status`) cambia lento y se mantiene
+  entre polls; `create-orchestrator-material.sh` usa un array para los
+  archivos generados y rechaza rutas con espacios; plan y README alineados
+  con los componentes reales.
 
 - Animación ATEC (`demo-atec-animation-v3.html`): al terminar el capítulo o
   la historia se detiene en el último frame en vez de repetir en bucle

@@ -490,7 +490,7 @@ class IndustryProfile:
         inventory["network_environment"] = environment
         inventory["link_type"] = link
         inventory["flight_hours"] = random.randint(50, 1200)
-        inventory["mission_status"] = "mission-ready"
+        # mission_status is owned by SystemDeviceSimulator (not a profile attr).
 
     def _enrich_ugv_system_static(self, inventory: Dict[str, Any]) -> None:
         """Static attributes for System-tier UGVs with a modular autonomy kit."""
@@ -505,7 +505,6 @@ class IndustryProfile:
         inventory["identity_key_storage"] = "tpm"
         inventory["artifact_verification"] = "signed-only"
         inventory["odometer_km"] = random.randint(100, 20000)
-        inventory["mission_status"] = "mission-ready"
 
     # Dynamic attribute updaters (called on each poll)
     # Note: Mender is NOT a real-time telemetry system. These are device
@@ -603,21 +602,32 @@ class IndustryProfile:
         if random.random() < 0.02:
             inventory["battery_health"] = random.choice(["good", "good", "degraded"])
 
+    # Systems report slow-changing status, not telemetry: a sortie now and
+    # then adds flight hours / kilometres, and a link only flips state rarely
+    # (and stays there), so the fleet view is stable between polls.
     def _update_uas_system_telemetry(self, inventory: Dict[str, Any]) -> None:
         """Drone-level status (non-realtime): flight hours and link class."""
-        hours = inventory.get("flight_hours", 0)
-        inventory["flight_hours"] = round(hours + random.uniform(0, 0.5), 1)
-        if inventory.get("link_type") != "wired-lan" and random.random() < 0.15:
-            inventory["link_status"] = "degraded"
-        else:
-            inventory["link_status"] = "nominal"
+        if random.random() < 0.05:  # a sortie was logged since the last poll
+            hours = inventory.get("flight_hours", 0)
+            inventory["flight_hours"] = round(hours + random.uniform(0.5, 2.0), 1)
+        self._drift_link_status(inventory, inventory.get("link_type") != "wired-lan")
 
     def _update_ugv_system_telemetry(self, inventory: Dict[str, Any]) -> None:
         """UGV-level status (non-realtime): odometer and link class."""
-        inventory["odometer_km"] = inventory.get("odometer_km", 0) + random.randint(
-            0, 10
-        )
-        if inventory.get("comms_profile") != "mesh" and random.random() < 0.1:
+        if random.random() < 0.05:  # a movement was logged since the last poll
+            inventory["odometer_km"] = inventory.get("odometer_km", 0) + random.randint(
+                5, 40
+            )
+        self._drift_link_status(inventory, inventory.get("comms_profile") != "mesh")
+
+    @staticmethod
+    def _drift_link_status(inventory: Dict[str, Any], can_degrade: bool) -> None:
+        """Keep link_status stable; degrade rarely and recover rarely."""
+        current = inventory.get("link_status", "nominal")
+        if current == "degraded":
+            if random.random() < 0.3:
+                inventory["link_status"] = "nominal"
+        elif can_degrade and random.random() < 0.02:
             inventory["link_status"] = "degraded"
         else:
             inventory["link_status"] = "nominal"

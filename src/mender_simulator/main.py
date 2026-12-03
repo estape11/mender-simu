@@ -256,6 +256,8 @@ class FleetOrchestrator:
                     simulator = simulator_cls(device, profile, self.config, self.db)
                     self.simulators.append(simulator)
 
+        self._warn_unmatched_faults()
+
         # Preauthorize devices for industries that have preauth enabled
         pat = self.config.server.personal_access_token
         if pat:
@@ -355,6 +357,19 @@ class FleetOrchestrator:
             await preauth_client.close()
 
         logger.info(f"Preauthorization complete: {ok} succeeded, {fail} failed")
+
+    def _warn_unmatched_faults(self) -> None:
+        """Warn about fault_injection entries that designate no system device
+        (a typo there means the live demo's failure never happens)."""
+        systems = [s for s in self.simulators if isinstance(s, SystemDeviceSimulator)]
+        for entry in self.config.simulator.fault_injection:
+            target = str(entry.get("device_id", ""))
+            if not any(s.matches_fault_target(target) for s in systems):
+                logger.warning(
+                    f"fault_injection: device_id '{target}' matches no system "
+                    "device (internal id or identity value); the fault will "
+                    "never fire"
+                )
 
     async def _create_devices(
         self, profile: IndustryProfile, count: int, start_index: int

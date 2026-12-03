@@ -66,6 +66,29 @@ class IndustryConfig:
         return self.profile or self.name
 
 
+# Code profiles implemented in simulation/profiles.py (dispatch tables).
+# An industry whose name is not listed gets the generic profile; an explicit
+# `profile:` must be one of these (a typo would silently become generic).
+KNOWN_PROFILES = frozenset(
+    {
+        "automotive",
+        "smart_buildings",
+        "medical",
+        "industrial_iot",
+        "retail",
+        "ev_charging",
+        "uas_airframe",
+        "uas_gcs",
+        "system_core",
+        "grid_site",
+        "ev_vehicle",
+        "charging_hub",
+        "uas_system",
+        "ugv_system",
+    }
+)
+
+
 @dataclass
 class Config:
     """Main configuration container."""
@@ -212,6 +235,11 @@ def _validate_config(config: Config) -> None:
     _validate_fault_injection(config.simulator.fault_injection)
 
     for industry in config.industries.values():
+        if industry.profile and industry.profile not in KNOWN_PROFILES:
+            raise ValueError(
+                f"Industry '{industry.name}': unknown profile "
+                f"'{industry.profile}' (known: {', '.join(sorted(KNOWN_PROFILES))})"
+            )
         if industry.tier not in VALID_TIERS:
             raise ValueError(
                 f"Industry '{industry.name}': invalid tier '{industry.tier}' "
@@ -265,10 +293,19 @@ def _validate_fault_injection(entries: list) -> None:
     for i, entry in enumerate(entries):
         if not isinstance(entry, dict):
             raise ValueError(f"fault_injection[{i}]: each entry must be a mapping")
-        if not entry.get("device_id"):
-            raise ValueError(f"fault_injection[{i}]: device_id is required")
-        if not entry.get("component_type"):
-            raise ValueError(f"fault_injection[{i}]: component_type is required")
+        for key in ("device_id", "component_type"):
+            value = entry.get(key)
+            if not value or not isinstance(value, str):
+                raise ValueError(
+                    f"fault_injection[{i}]: {key} is required and must be a "
+                    f"string (got {value!r})"
+                )
+        artifact = entry.get("artifact_name")
+        if artifact is not None and not isinstance(artifact, str):
+            raise ValueError(
+                f"fault_injection[{i}]: artifact_name must be a string "
+                f"(got {artifact!r})"
+            )
         times = entry.get("times", 1)
         if not isinstance(times, int) or isinstance(times, bool) or times < 1:
             raise ValueError(

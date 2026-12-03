@@ -93,12 +93,17 @@ command -v mender-artifact >/dev/null || {
     exit 1
 }
 
+# The vendored manifest generator does not cope with whitespace in paths.
+case "$OUTPUT_DIR" in *[[:space:]]*)
+    echo "Error: output_dir must not contain whitespace ($OUTPUT_DIR)" >&2
+    exit 1 ;;
+esac
 mkdir -p "$OUTPUT_DIR"
 echo "Creating Orchestrator material for $PROFILE in $OUTPUT_DIR (versions: $VERSIONS)"
 
 # Files produced by THIS run (the upload step only touches these, so
 # profiles sharing an output dir don't re-upload each other's material)
-GENERATED=""
+GENERATED=()
 
 ## ---- Component artifacts (module-image, empty payload) ---------------------
 EMPTY_PAYLOAD=$(mktemp)
@@ -114,7 +119,7 @@ for v in $VERSIONS; do
             --file "$EMPTY_PAYLOAD" \
             --output-path "$OUTPUT_DIR/$NAME.mender" \
             --artifact-name "$NAME" 2>/dev/null
-        GENERATED="$GENERATED $OUTPUT_DIR/$NAME.mender"
+        GENERATED+=("$OUTPUT_DIR/$NAME.mender")
         echo "  component artifact: $NAME.mender ($CTYPE)"
     done
 done
@@ -144,7 +149,7 @@ for v in $VERSIONS; do
     } > "$YAML"
     "$GEN" --output-path "$OUTPUT_DIR/$MANIFEST_NAME.mender" \
         --system-type "$SYSTEM_TYPE" "$YAML" > /dev/null
-    GENERATED="$GENERATED $OUTPUT_DIR/$MANIFEST_NAME.mender"
+    GENERATED+=("$OUTPUT_DIR/$MANIFEST_NAME.mender")
     echo "  manifest: $MANIFEST_NAME.mender"
 done
 
@@ -158,7 +163,7 @@ fi
 
 echo ""
 echo "Uploading to $MENDER_URL ..."
-for f in $GENERATED; do
+for f in "${GENERATED[@]}"; do
     name=$(basename "$f" .mender)
     size=$(stat -f%z "$f" 2>/dev/null || stat -c%s "$f")
     case "$name" in

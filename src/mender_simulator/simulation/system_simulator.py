@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 import aiohttp
 
 from ..client.deployments import Deployment, DeploymentState
+from ..client.exceptions import AuthenticationError
 from ..db.database import DatabaseManager
 from ..db.models import Device, DeviceStatus, DeploymentStatus
 from ..utils.config import Config
@@ -81,6 +82,24 @@ class SystemDeviceSimulator(DeviceSimulator):
         return device_id == self.device.device_id or device_id in set(
             self.device.identity_data.values()
         )
+
+    def matches_fault_target(self, device_id: str) -> bool:
+        """True if a fault_injection device_id (internal id or identity
+        value such as ``UAS-0142``) designates this system."""
+        return self._fault_targets_me(device_id)
+
+    async def _push_inventory_best_effort(self, what: str) -> None:
+        """Push inventory without letting a hiccup fail the deployment.
+
+        Auth failures are re-raised: the poll cycle must clear the token and
+        re-authenticate instead of carrying a dead token through the update.
+        """
+        try:
+            await self._update_inventory()
+        except AuthenticationError:
+            raise
+        except Exception as e:  # pragma: no cover - defensive
+            logger.debug(f"Device {self.device.device_id} {what} inventory: {e}")
 
     def _consume_fault(self, step: Dict[str, Any], deployment: Deployment) -> bool:
         """Return True (and spend one budget unit) if this step must fail."""
@@ -214,12 +233,8 @@ class SystemDeviceSimulator(DeviceSimulator):
         )
         await self.db.save_deployment_status(status)
 
-        # Show the system as "updating" in the fleet view while it works
-        # (best effort: an inventory hiccup must not fail the deployment).
-        try:
-            await self._update_inventory()
-        except Exception as e:  # pragma: no cover - defensive
-            logger.debug(f"Device {self.device.device_id} pre-update inventory: {e}")
+        # Show the system as "updating" in the fleet view while it works.
+        await self._push_inventory_best_effort("pre-update")
 
         try:
             steps = await self._stage_download_manifest(deployment, status)
@@ -373,6 +388,12 @@ class SystemDeviceSimulator(DeviceSimulator):
         await self.deployments_client.send_deployment_logs(
             self.device.auth_token, deployment.id, logs
         )
+
+        # The deployment is over: push the restored versions and mission-ready
+        # right away (as the success path does) instead of leaving the server
+        # on "updating" until the next poll.
+        self._current_deployment = None
+        await self._push_inventory_best_effort("post-rollback")
 
     async def _stage_system_success(
         self,

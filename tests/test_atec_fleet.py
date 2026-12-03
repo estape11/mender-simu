@@ -209,7 +209,8 @@ class TestUasSystemProfile:
         assert "rootfs-image.version" not in inventory
         assert inventory["payload_class"] == "lidar"
         assert inventory["artifact_verification"] == "signed-only"
-        assert inventory["mission_status"] == "mission-ready"
+        # mission_status belongs to the simulator, not to the profile
+        assert "mission_status" not in inventory
 
     def test_telemetry_and_component_status(self):
         profile = IndustryProfile(uas_lidar_industry())
@@ -219,6 +220,24 @@ class TestUasSystemProfile:
         profile.update_telemetry(inventory)
         assert inventory["flight_hours"] >= hours
         assert inventory["link_status"] in ("nominal", "degraded")
+
+    def test_status_is_slow_changing_not_telemetry(self):
+        # Mender inventory is not realtime: across many polls the link state
+        # must mostly stay put and flight hours must move only now and then.
+        import random as _random
+
+        _random.seed(7)
+        profile = IndustryProfile(uas_lidar_industry())
+        inventory = profile.generate_static_inventory("UAS-uas_lidar-000000")
+        inventory["link_type"] = "tactical-lte"
+        profile.update_telemetry(inventory)  # first poll sets link_status
+        link_changes = hours_changes = 0
+        for _ in range(200):
+            before = (inventory["link_status"], inventory["flight_hours"])
+            profile.update_telemetry(inventory)
+            link_changes += before[0] != inventory["link_status"]
+            hours_changes += before[1] != inventory["flight_hours"]
+        assert link_changes < 20 and hours_changes < 40
 
         components = profile.generate_components(0)
         profile.update_component_telemetry(components)
@@ -284,6 +303,12 @@ class TestFaultInjectionConfig:
             ({"device_id": "x"}, "component_type is required"),
             ({"device_id": "x", "component_type": "esc", "times": 0}, "times"),
             ({"device_id": "x", "component_type": "esc", "times": "1"}, "times"),
+            ({"device_id": 142, "component_type": "esc"}, "device_id"),
+            ({"device_id": "x", "component_type": ["esc"]}, "component_type"),
+            (
+                {"device_id": "x", "component_type": "esc", "artifact_name": [1]},
+                "artifact_name",
+            ),
             ("UAS-0142", "mapping"),
         ],
     )
@@ -297,6 +322,12 @@ class TestFaultInjectionConfig:
         config.simulator.fault_injection = {"device_id": "x"}
         with pytest.raises(ValueError, match="must be a list"):
             _validate_config(config)
+
+    def test_unknown_profile_rejected(self):
+        industry = uas_lidar_industry()
+        industry.profile = "uas_sytem"  # typo must not fall back to generic
+        with pytest.raises(ValueError, match="unknown profile 'uas_sytem'"):
+            _validate_config(make_config(industry))
 
 
 class TestFaultInjectionAndMissionStatus:
@@ -339,6 +370,12 @@ class TestFaultInjectionAndMissionStatus:
             artifact_uri="https://artifacts/x",
             artifact_size=2048,
         )
+
+    def test_matches_fault_target_by_id_or_identity(self):
+        simulator = self.make_simulator()
+        assert simulator.matches_fault_target("UAS-0142")
+        assert simulator.matches_fault_target("UAS-uas_lidar-000002")
+        assert not simulator.matches_fault_target("UAS-0146")
 
     def test_fault_matched_by_identity_value(self):
         simulator = self.make_simulator(
@@ -384,6 +421,13 @@ class TestFaultInjectionAndMissionStatus:
         messages = [log["message"] for log in simulator.deployments_client.logs]
         assert any("PL-0142" in m and "lidar-payload" in m for m in messages)
         assert any("Rollback: component MC-0142" in m for m in messages)
+        # The rollback pushes inventory right away: restored versions and
+        # mission-ready, without waiting for the next poll.
+        pushed = simulator.inventory_client.last_inventory
+        assert pushed["mission_status"] == "mission-ready"
+        assert pushed["artifact_name"] == "uas-lidar-v1"
+        versions = pushed["mender-orchestrator-manifest.version"]
+        assert "PL-0142/uas-lidar-fw-v1" in versions
 
         # Fix + Test: the budget is spent, the redeploy succeeds
         await simulator._process_deployment(self.deployment("uas-lidar-v2"))
