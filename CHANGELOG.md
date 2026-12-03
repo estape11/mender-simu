@@ -8,6 +8,15 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
 
 ## [Unreleased]
 
+### Added
+
+- Plan de nuevas simulaciones Orchestrator para la demo ATEC del 3-dic-2026
+  (`docs/demo-atec-plan.md`): flota de 3 tipos de dron (LIDAR / RADAR /
+  EO-IR + sistema cinético) y 2 tipos de UGV con kit de autonomía tipo
+  Forterra, mapa capacidad → acción de demo, gaps del código actual
+  (`profile:` compartido, fault injection determinista, `mission_status`,
+  material con versiones configurables) y fases F1-F4 (#54).
+
 ### Fixed
 
 - CI: job de tests fijado a `ubuntu-22.04` — `ubuntu-latest` (26.04) dejó
