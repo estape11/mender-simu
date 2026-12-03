@@ -20,27 +20,33 @@ Todo lo que aparece es lo que hace el simulador con
 
 | Control | Qué hace |
 |---|---|
-| **Demo** | *Full story* o un capítulo suelto (*1 · Anatomy of a drone* … *5 · Fleet*; queda en bucle dentro del capítulo). Teclas `1`–`5`; `0` vuelve a *Full story*. |
+| **Demo** | *Full story* o un capítulo suelto (*1 · Anatomy of a drone* … *5 · Fleet*). Al terminar la selección se detiene en el último frame (play la reproduce de nuevo). Teclas `1`–`5`; `0` vuelve a *Full story*. |
 | **Drone** | LIDAR (`UAS-0142`), RADAR (`UAS-0162`) o EO/IR (`UAS-0182`). Cambia payload, system type, manifests y el grupo de flota afectado. |
 | **UGV** | `light` (clase Lancer sobre Ranger XD 1500, 9 módulos, con lanzador) o `logistics` (kit retrofit LMTV, convoy, 7 módulos). |
-| ⏮ ⏭ | Capítulo anterior / siguiente (`↑` / `↓`). |
+| ⏮ · **Next chapter ⏭** | Capítulo anterior / siguiente (`↑` / `↓`). Con un capítulo seleccionado, la selección se mueve con él y sigue reproduciendo; el botón se pone verde cuando el capítulo actual llegó a su último frame. |
 | −5s / +5s | Retroceder / adelantar (`←` / `→`). |
 | ▶ / ⏸ | Play / pausa (`espacio`). |
 | Barra | Arrastrar para ir a cualquier instante; las marcas amarillas son los capítulos. |
 | Speed | 0.5× para narrar con calma, 2× para repasar. |
 | ⛶ | Pantalla completa (`f`). |
 
-Por URL: `?t=22` congela un frame, `?demo=c2` abre en un capítulo,
+Por URL: `?t=22` abre pausada en ese frame, `?demo=c2` abre en un capítulo
+(`?demo=c1&t=0` = capítulo 1, pausada, lista para presentar), `?loop` repite
+la selección en vez de detenerse al final (modo kiosco),
 `?drone=radar&ugv=logistics` elige variantes, `?capture` oculta la barra
-(para exportar video con `capture.py` vía `window.renderAt(t)`).
+(para exportar video vía `window.renderAt(t)`).
 
 ## Qué hay en pantalla (todo el tiempo)
 
 - **Izquierda:** el *Fleet Update Server* (Hosted Mender, plan enterprise)
   con el estado del deployment en curso debajo, y la **tarjeta del
-  Manifest**: para cada `component_type`, la versión objetivo (*target*) y
-  el **orden** de actualización. La fila resaltada es el componente que se
-  está actualizando en ese instante.
+  Manifest**: para cada `component_type`, la versión **actual** instalada
+  en el vehículo (verde cuando ya coincide, ámbar mientras va por detrás),
+  la versión objetivo (*target*) del manifest y el **orden** de
+  actualización. La fila resaltada es el componente que se está actualizando
+  en ese instante; CURRENT acompaña el update fila por fila y vuelve a v1
+  con el rollback. En la consola real las dos columnas están en lugares
+  distintos: CURRENT en el tab System del device, TARGET en la Release.
 - **Centro/derecha, el System box:** un dispositivo tier *system*. La caja
   oscura es el **host** (mission computer en el dron, autonomy compute en
   el UGV): es el único con conectividad, corre mender-client +
@@ -58,6 +64,10 @@ Código de colores de una pill: gris claro = versión actual sin tocar;
 blanco con "…" = instalando; oscuro = actualizada; rojo con ✗ = falló el
 commit; ámbar = restaurada por rollback. El icono del vehículo se tiñe del
 mismo color que el resultado (ámbar en rollback, verde al converger).
+Hélices y ruedas giran solo mientras el vehículo está `mission-ready`: se
+detienen apenas empieza el update y siguen quietas en `grounded`, como un
+vehículo sin autorización para moverse. Siguen girando aunque la animación
+esté pausada.
 
 ## Capítulo 1 · Anatomía del dron (0:00–0:09)
 
@@ -91,7 +101,9 @@ por su bus, con la fila del manifest resaltada y el paquete recorriendo la
 línea. A los 18 s el payload LIDAR (`PL-0142`) **falla el commit**: caja
 roja, ✗. A los 20 s empieza el **rollback en orden inverso**: BMS, datalink,
 GNSS, ESC, flight controller y mission computer vuelven a v1 en ámbar. El
-dron queda ámbar, el server marca *failure* y `mission_status: grounded`.
+server marca *failure*; terminado el rollback el dron vuelve a ser un dron
+v1 normal: hélices girando, `mission_status: mission-ready · rolled back
+to uas-lidar-v1`. Solo las pills ámbar quedan como rastro de lo restaurado.
 
 **Qué decir.**
 > "El orden no es cosmético: el host primero, porque es quien orquesta;
@@ -100,8 +112,8 @@ dron queda ámbar, el server marca *failure* y `mission_status: grounded`.
 >
 > "Acá el payload no hace commit. El orchestrator no deja el dron a medias:
 > deshace, en orden inverso, todo lo que ya había actualizado. El dron
-> vuelve exactamente a `uas-lidar-v1`, un estado conocido, y queda marcado
-> *grounded*. Ningún dron vuela con media actualización."
+> vuelve exactamente a `uas-lidar-v1`, un estado conocido, y sigue operando
+> como antes del update. Ningún dron queda con media actualización."
 >
 > "Y el server registra el fallo con el culpable: el componente, la versión
 > que intentó y qué se restauró. Eso es lo que ve el auditor."

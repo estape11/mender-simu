@@ -18,26 +18,33 @@ animation uses the real Mender UI theme (primary `#337a87`, secondary
 
 | Control | What it does |
 |---|---|
-| **Demo** | *Full story* or a single chapter (loops inside the chapter). Keys `1`–`5`; `0` returns to *Full story*. |
+| **Demo** | *Full story* or a single chapter. Playback stops on the last frame of the selection (play again restarts it). Keys `1`–`5`; `0` returns to *Full story*. |
 | **Drone** | LIDAR (`UAS-0142`), RADAR (`UAS-0162`) or EO/IR (`UAS-0182`). Changes payload, system type, manifests and the affected fleet group. |
 | **UGV** | `light` (Lancer-class on a Ranger XD 1500, 9 modules, with launcher) or `logistics` (LMTV retrofit kit, convoy, 7 modules). |
-| ⏮ ⏭ | Previous / next chapter (`↑` / `↓`). |
+| ⏮ · **Next chapter ⏭** | Previous / next chapter (`↑` / `↓`). With a chapter selected, the selection moves with it and playback resumes; the button turns green when the current chapter has reached its last frame. |
 | −5s / +5s | Back / forward (`←` / `→`). |
 | ▶ / ⏸ | Play / pause (`space`). |
 | Slider | Drag to any instant; the amber marks are the chapters. |
 | Speed | 0.5× to narrate calmly, 2× to recap. |
 | ⛶ | Full screen (`f`). |
 
-By URL: `?t=22` freezes a frame, `?demo=c2` opens on a chapter,
-`?drone=radar&ugv=logistics` picks variants, `?capture` hides the bar (for
-video export through `window.renderAt(t)`).
+By URL: `?t=22` opens paused on that frame, `?demo=c2` opens on a chapter
+(`?demo=c1&t=0` = chapter 1, paused, ready to present), `?loop` restarts the
+selection instead of holding the last frame (kiosk), `?drone=radar&ugv=logistics`
+picks variants, `?capture` hides the bar (for video export through
+`window.renderAt(t)`).
 
 ## What is on screen (all the time)
 
 - **Left:** the *Fleet Update Server* (Hosted Mender, enterprise plan) with
   the current deployment status below it, and the **Manifest card**: for
-  each `component_type`, the *target* version and the update **order**. The
-  highlighted row is the component being updated at that moment.
+  each `component_type`, the version **currently** installed on the vehicle
+  (green once it matches, amber while behind), the *target* version from
+  the manifest and the update **order**. The highlighted row is the
+  component being updated at that moment; CURRENT follows the update row
+  by row and falls back to v1 on a rollback. In the real console the two
+  columns live in different places: CURRENT in the device's System tab,
+  TARGET in the Release.
 - **Centre/right, the System box:** one *system*-tier device. The dark box
   is the **host** (mission computer on the drone, autonomy compute on the
   UGV): the only part with connectivity, it runs mender-client +
@@ -53,7 +60,10 @@ video export through `window.renderAt(t)`).
 Pill colour code: light grey = current version, untouched; white with "…"
 = installing; dark = updated; red with ✗ = commit failed; amber = restored
 by rollback. The vehicle icon takes the colour of the outcome (amber on
-rollback, green once converged).
+rollback, green once converged). Rotors and wheels turn only while the
+vehicle is `mission-ready`: they stop as soon as the update starts and
+stay still while `grounded`, exactly like a vehicle that is not cleared
+to move. They keep turning while the animation is paused.
 
 ## Chapter 1 · Anatomy of a drone (0:00–0:09)
 
@@ -86,8 +96,11 @@ computer first (new rootfs on partition B), then each component over its
 bus, with the manifest row highlighted and the packet running along the
 line. At 18 s the LIDAR payload (`PL-0142`) **fails to commit**: red box, ✗.
 At 20 s the **rollback in reverse order** starts: BMS, datalink, GNSS, ESCs,
-flight controller and mission computer go back to v1 in amber. The drone
-turns amber, the server records *failure* and `mission_status: grounded`.
+flight controller and mission computer go back to v1 in amber. The server
+records *failure*; once the rollback completes the drone is a normal v1
+drone again: rotors turning, `mission_status: mission-ready · rolled back
+to uas-lidar-v1`. Only the amber pills remain as the trace of what was
+restored.
 
 **Say.**
 > "The order is not cosmetic: the host first, because it orchestrates;
@@ -97,7 +110,8 @@ turns amber, the server records *failure* and `mission_status: grounded`.
 > "Here the payload does not commit. The orchestrator does not leave the
 > drone half-done: it undoes, in reverse order, everything it had already
 > updated. The drone returns exactly to `uas-lidar-v1`, a known state, and
-> is marked *grounded*. No drone flies with half an update."
+> keeps operating as it did before the update. No drone is ever left with
+> half an update."
 >
 > "And the server records the failure with the culprit: the component, the
 > version it tried, and what was restored. That is what the auditor sees."

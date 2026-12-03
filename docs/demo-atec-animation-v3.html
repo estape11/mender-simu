@@ -10,6 +10,7 @@
   #bar select, #bar button { background: #7a2a5e; color: #fff; border: 1px solid #a05a88; border-radius: 4px; padding: 6px 9px; font: 13px Lato, Arial, sans-serif; cursor: pointer; }
   #bar button:hover, #bar select:hover { background: #8e3a70; }
   #bar button.play { min-width: 44px; font-weight: 700; }
+  #bar button.hot { background: #009e73; border-color: #00b583; font-weight: 700; }
   #bar label { opacity: .75; font-size: 11px; text-transform: uppercase; letter-spacing: .3px; margin-left: 6px; }
   #scrubwrap { flex: 1; position: relative; height: 28px; display: flex; align-items: center; }
   #scrub { width: 100%; margin: 0; accent-color: #fff; }
@@ -29,7 +30,7 @@
   <button id="bBack" title="back 5 s (←)">−5s</button>
   <button id="bPlay" class="play" title="play / pause (space)">⏸</button>
   <button id="bFwd" title="forward 5 s (→)">+5s</button>
-  <button id="bNext" title="next chapter (↓)">⏭</button>
+  <button id="bNext" title="next chapter (↓)">Next chapter ⏭</button>
   <div id="scrubwrap"><div id="marks"></div><input id="scrub" type="range" min="0" max="66" step="0.05" value="0"></div>
   <span id="time">00:00 / 01:06</span>
   <span id="chap"></span>
@@ -116,6 +117,9 @@ function caption(cap, list, t) {
 }
 
 // ---- Icons --------------------------------------------------------------
+// Ambient clock for rotors/wheels: advances every frame, even while paused or held at the
+// end of a chapter, so the vehicles never freeze. In capture mode it follows t (see renderAt).
+let clock = 0;
 function drone(parent, x, y, s = 1) {
   const g = el('g', { transform: `translate(${x},${y}) scale(${s})` }, parent);
   const arms = el('g', {}, g);
@@ -133,7 +137,7 @@ function drone(parent, x, y, s = 1) {
   el('circle', { cx: 0, cy: 0, r: 6, fill: C.white }, g);
   return {
     g, body, arms, payload,
-    spin(t, on = true) { rotors.forEach((b, i) => b.setAttribute('transform', `rotate(${on ? (t * 120 * (i % 3 ? 1 : -1) + i * 45) % 360 : 30 + i * 60})`)); },
+    spin(t, on = true) { rotors.forEach((b, i) => b.setAttribute('transform', `rotate(${on ? (clock * 120 * (i % 3 ? 1 : -1) + i * 45) % 360 : 30 + i * 60})`)); },
     color(c) {
       body.setAttribute('fill', c); payload.setAttribute('fill', c);
       arms.querySelectorAll('line').forEach(l => l.setAttribute('stroke', c));
@@ -158,7 +162,7 @@ function ugv(parent, x, y, s = 1) {
   });
   return {
     g,
-    spin(t, on = true) { wheels.forEach(w => w.setAttribute('transform', `rotate(${on ? (t * 200) % 360 : 0})`)); },
+    spin(t, on = true) { wheels.forEach(w => w.setAttribute('transform', `rotate(${on ? (clock * 200) % 360 : 0})`)); },
     color(c) { parts.forEach(p => p.setAttribute('fill', c)); },
   };
 }
@@ -275,33 +279,38 @@ function build(cfg) {
   const srvSt = el('text', { x: SRV[0], y: SRV[1] + 128, 'font-size': 21, 'font-weight': 700, fill: C.navy2, 'text-anchor': 'middle' }, layer);
 
   // ---------- Manifest card
-  const MAN = el('g', { transform: 'translate(70,430)', opacity: 0 }, layer);
-  const manRect = el('rect', { x: 0, y: 0, width: 430, height: 500, rx: 16, fill: C.white, stroke: C.navy, 'stroke-width': 3, filter: 'url(#shadow)' }, MAN);
-  el('rect', { x: 0, y: 0, width: 430, height: 56, rx: 16, fill: C.navy }, MAN);
-  el('rect', { x: 0, y: 34, width: 430, height: 22, fill: C.navy }, MAN);
+  const MAN = el('g', { transform: 'translate(52,430)', opacity: 0 }, layer);
+  // Columns: COMPONENT TYPE · CURRENT (installed on the device now) · TARGET (manifest) · ORDER
+  const MW = 492;
+  const manRect = el('rect', { x: 0, y: 0, width: MW, height: 500, rx: 16, fill: C.white, stroke: C.navy, 'stroke-width': 3, filter: 'url(#shadow)' }, MAN);
+  el('rect', { x: 0, y: 0, width: MW, height: 56, rx: 16, fill: C.navy }, MAN);
+  el('rect', { x: 0, y: 34, width: MW, height: 22, fill: C.navy }, MAN);
   const manTitle = el('text', { x: 20, y: 38, 'font-size': 24, 'font-weight': 700, fill: C.white }, MAN);
   el('text', { x: 20, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray }, MAN, 'COMPONENT TYPE');
-  el('text', { x: 318, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray, 'text-anchor': 'end' }, MAN, 'TARGET');
-  el('text', { x: 410, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray, 'text-anchor': 'end' }, MAN, 'ORDER');
+  el('text', { x: 268, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray, 'text-anchor': 'end' }, MAN, 'CURRENT');
+  el('text', { x: 390, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray, 'text-anchor': 'end' }, MAN, 'TARGET');
+  el('text', { x: 472, y: 84, 'font-size': 15, 'font-weight': 700, fill: C.gray, 'text-anchor': 'end' }, MAN, 'ORDER');
   const manRows = [];
   for (let i = 0; i < 10; i++) {
     const g = el('g', { transform: `translate(12,${96 + i * 38})` }, MAN);
-    const r = el('rect', { x: 0, y: 0, width: 406, height: 32, rx: 8, fill: C.tint }, g);
-    const t1 = el('text', { x: 10, y: 22, 'font-size': 16, 'font-weight': 700, fill: C.ink }, g);
-    const t2 = el('text', { x: 306, y: 22, 'font-size': 15, 'font-weight': 700, fill: C.navy, 'text-anchor': 'end' }, g);
-    const t3 = el('text', { x: 396, y: 22, 'font-size': 15, fill: C.navy2, 'text-anchor': 'end' }, g);
-    manRows.push({ g, r, t1, t2, t3 });
+    const r = el('rect', { x: 0, y: 0, width: MW - 24, height: 32, rx: 8, fill: C.tint }, g);
+    const t1 = el('text', { x: 10, y: 22, 'font-size': 15, 'font-weight': 700, fill: C.ink }, g);
+    const tc = el('text', { x: 256, y: 22, 'font-size': 14, 'font-weight': 700, fill: C.navy2, 'text-anchor': 'end' }, g);
+    const t2 = el('text', { x: 378, y: 22, 'font-size': 14, 'font-weight': 700, fill: C.navy, 'text-anchor': 'end' }, g);
+    const t3 = el('text', { x: 460, y: 22, 'font-size': 15, fill: C.navy2, 'text-anchor': 'end' }, g);
+    manRows.push({ g, r, t1, tc, t2, t3 });
   }
   const manNote = el('text', { x: 20, y: 486, 'font-size': 16, fill: C.navy2 }, MAN);
-  function paintManifest(title, rows, activeOrder, note, fixRow = -1) {
+  // curOf(order) -> version installed right now on the component(s) with that order (CURRENT column).
+  function paintManifest(title, rows, activeOrder, note, fixRow = -1, curOf = () => '') {
     txt(manTitle, title); txt(manNote, note);
     const hgt = 96 + rows.length * 38 + 44; manRect.setAttribute('height', hgt); manNote.setAttribute('y', hgt - 16);
     manRows.forEach((r, i) => {
       const row = rows[i]; r.g.setAttribute('opacity', row ? 1 : 0); if (!row) return;
-      txt(r.t1, row[0]); txt(r.t2, row[1]); txt(r.t3, String(row[2]));
-      const hl = activeOrder && row[2] === activeOrder, fix = i === fixRow;
+      const cur = curOf(row[2]); txt(r.t1, row[0]); txt(r.tc, cur); txt(r.t2, row[1]); txt(r.t3, String(row[2]));
+      const hl = activeOrder && row[2] === activeOrder, fix = i === fixRow, onTarget = cur === row[1];
       set(r.r, { fill: hl ? C.navy : fix ? '#e3f4ee' : C.tint, stroke: fix ? C.ok : 'none', 'stroke-width': fix ? 2 : 0 });
-      r.t1.setAttribute('fill', hl ? C.white : C.ink); r.t2.setAttribute('fill', hl ? C.white : fix ? C.ok : C.navy); r.t3.setAttribute('fill', hl ? C.tint2 : C.navy2);
+      r.t1.setAttribute('fill', hl ? C.white : C.ink); r.tc.setAttribute('fill', hl ? C.tint2 : onTarget ? C.ok : C.warnText); r.t2.setAttribute('fill', hl ? C.white : fix ? C.ok : C.navy); r.t3.setAttribute('fill', hl ? C.tint2 : C.navy2);
     });
   }
 
@@ -408,7 +417,7 @@ function build(cfg) {
   const FADE = [40.0, 40.7];                       // drone out, then UGV in
   const PL = `PL-${T}`;
 
-  function paint(t, box, st, vFrom, vTo, showCheck) {
+  function paint(t, box, st, vFrom, vTo, showCheck, settled = false) {
     box.ck.setAttribute('opacity', 0); box.xk.setAttribute('opacity', 0);
     const isHost = !!box.host, strokeIdle = isHost ? 'none' : C.navy;
     if (isHost) txt(box.note, '');
@@ -422,20 +431,26 @@ function build(cfg) {
       set(box.box, { stroke: strokeIdle, 'stroke-width': isHost ? 0 : 3 }); if (showCheck) box.ck.setAttribute('opacity', 1); return;
     }
     if (st === 'failed') {
-      box.p.set(vTo, '#f7e7e5', C.bad, C.bad); txt(box.note, 'commit failed'); box.note.setAttribute('fill', C.bad);
-      set(box.box, { stroke: C.bad, 'stroke-width': 4 }); box.xk.setAttribute('opacity', 1); return;
+      // While the rollback runs: the rejected version in red. Once settled, the component is
+      // back on its previous version (it never committed v2) and the red mark is the trace.
+      if (settled) { box.p.set(vFrom, '#fff3e6', C.warnText, C.warn); txt(box.note, 'failed · kept v1'); }
+      else { box.p.set(vTo, '#f7e7e5', C.bad, C.bad); txt(box.note, 'commit failed'); }
+      box.note.setAttribute('fill', C.bad);
+      set(box.box, { stroke: C.bad, 'stroke-width': settled ? 3 : 4 }); box.xk.setAttribute('opacity', 1); return;
     }
     box.p.set(vFrom, '#fff3e6', C.warnText, C.warn); if (!isHost) txt(box.note, 'rolled back'); box.note.setAttribute('fill', C.warnText);
     set(box.box, { stroke: C.warn, 'stroke-width': 3 });
   }
   function paintSystem(t, V, S, showCheck, toMap = v => v) {
     let busy = null;
-    V.all.forEach(b => { const st = stateAt(t, S, b.id); paint(t, b, st, b.from, toMap(b.to), showCheck && st === 'done'); if (st === 'installing' && !b.host) busy = b; });
+    V.all.forEach(b => { const st = stateAt(t, S, b.id); paint(t, b, st, b.from, toMap(b.to), showCheck && st === 'done', t >= S.end); if (st === 'installing' && !b.host) busy = b; });
     V.comps.forEach(c => c.bus.line.setAttribute('stroke', c === busy ? C.navy : C.tint2));
     if (busy) { const s = (t * 1.6) % 1; set(V.pk, { opacity: 1, transform: `translate(${lerp(busy.bus.from[0], busy.bus.to[0], s)},${lerp(busy.bus.from[1], busy.bus.to[1], s)})` }); }
     else V.pk.setAttribute('opacity', 0);
   }
   const activeOrder = (t, V, S) => { const b = V.all.find(b => stateAt(t, S, b.id) === 'installing'); return b ? b.order : 0; };
+  // Version currently installed for a manifest row (all components of that order must have committed).
+  const currentOf = (t, V, S, toMap = v => v) => order => { const cs = V.all.filter(b => b.order === order); if (!cs.length) return ''; return cs.every(b => stateAt(t, S, b.id) === 'done') ? toMap(cs[0].to) : cs[0].from; };
 
   const caps = [
     [0, 4.2, 'A drone is a System: the mission computer and every onboard component are managed as one set'],
@@ -445,7 +460,7 @@ function build(cfg) {
     [11.8, 18.0, 'Then each component over its own bus, strictly in manifest order'],
     [18.0, 20.3, `The ${DRN.label} payload fails to commit`],
     [20.3, 24.0, 'The Orchestrator rolls every updated component back — no half-applied update ever flies'],
-    [24.0, 27.0, `The server records the failure and the culprit; UAS-${T} stays on v1, grounded`],
+    [24.0, 27.0, `The server records the failure and the culprit; UAS-${T} is back on v1 — intact and operational`],
     [27.0, 30.4, `Fix: a new manifest, ${DRN.sys}-v2.1, with corrected payload firmware`],
     [30.4, 37.8, 'Test again: the same ordered process — this time every component commits'],
     [37.8, 40.0, `UAS-${T} is consistent on ${DRN.sys}-v2.1: mission-ready`],
@@ -468,23 +483,28 @@ function build(cfg) {
     if (inDrone) {
       paintSystem(t, DR, inRun2 ? S2 : S1, inRun2 && dr2Done && t < 40, inRun2 ? v => v.replace(/-v2$/, '-v2.1') : v => v);
       const failing = t >= S1.win[PL][1] && t < S1.end;
-      DR.icon.spin(t, t < S1.win[PL][1] || inRun2);
-      DR.icon.color(inRun2 ? (dr2Done ? C.ok : C.navy) : (failing || (dr1Done && !inRun2) ? C.warn : C.navy));
+      // Amber only while the failure/rollback is in progress; after the rollback the drone is a
+      // normal, operational v1 drone again (the restored pills stay amber as the trace).
+      DR.icon.color(inRun2 ? (dr2Done ? C.ok : C.navy) : (failing ? C.warn : C.navy));
       txt(siteL, `UAS-${T} · System device (tier: system) · system_type: ${DRN.sys}`);
       const mf = inRun2 && dr2Done ? `${DRN.sys}-v2.1` : `${DRN.sys}-v1`;
       txt(siteManifest, 'installed manifest: ' + mf); siteManifest.setAttribute('fill', mf.endsWith('v2.1') ? C.ok : C.navy2);
-      const ms = inRun2 ? (dr2Done ? 'mission-ready' : t >= S2.t0 ? 'updating' : 'grounded') : (t < S1.t0 ? 'mission-ready' : t < S1.end ? 'updating' : 'grounded');
-      txt(siteStatus, 'mission_status: ' + ms); siteStatus.setAttribute('fill', ms === 'mission-ready' ? C.ok : ms === 'grounded' ? C.bad : C.navy2);
+      // After the rollback the drone is mission-ready again on v1: a rollback restores a known-good state.
+      const rolledBack = (dr1Done && !inRun2) || (inRun2 && t < S2.t0);
+      const ms = inRun2 ? (dr2Done ? 'mission-ready' : t >= S2.t0 ? 'updating' : 'mission-ready') : (t < S1.t0 ? 'mission-ready' : t < S1.end ? 'updating' : 'mission-ready');
+      txt(siteStatus, 'mission_status: ' + ms + (rolledBack ? `  ·  rolled back to ${DRN.sys}-v1` : '')); siteStatus.setAttribute('fill', ms === 'mission-ready' ? C.ok : C.navy2);
+      DR.icon.spin(t, ms === 'mission-ready');   // rotors only when flyable: still while updating or grounded
       if (dr2Done && t < 40) set(siteBox, { stroke: C.ok, 'stroke-width': 3 + 2 * (0.5 + 0.5 * Math.sin(t * 5)) });
-      else if (dr1Done && !inRun2) set(siteBox, { stroke: C.warn, 'stroke-width': 3 });
+      else if (failing || (dr1Done && !inRun2)) set(siteBox, { stroke: C.warn, 'stroke-width': 3 });
       else set(siteBox, { stroke: C.navy, 'stroke-width': 3 });
     } else {
       paintSystem(t, UG, S3, ugDone);
-      UG.icon.spin(t, true); UG.icon.color(ugDone ? C.ok : C.navy);
+      UG.icon.color(ugDone ? C.ok : C.navy);
       txt(siteL, `${UGC.id} · System device (tier: system) · system_type: ${UGC.sys}`);
       txt(siteManifest, 'installed manifest: ' + (ugDone ? `${UGC.sys}-v2` : `${UGC.sys}-v1`)); siteManifest.setAttribute('fill', ugDone ? C.ok : C.navy2);
       const ms = t < S3.t0 || ugDone ? 'mission-ready' : 'updating';
       txt(siteStatus, 'mission_status: ' + ms); siteStatus.setAttribute('fill', ms === 'mission-ready' ? C.ok : C.navy2);
+      UG.icon.spin(t, ms === 'mission-ready');   // wheels still while the kit is being updated
       if (ugDone && t < 56.8) set(siteBox, { stroke: C.ok, 'stroke-width': 3 + 2 * (0.5 + 0.5 * Math.sin(t * 5)) });
       else set(siteBox, { stroke: C.navy, 'stroke-width': 3 });
     }
@@ -492,9 +512,9 @@ function build(cfg) {
     MAN.setAttribute('opacity', seg(t, 4.2, 5.0) * (1 - seg(t, 53.6, 54.4)));
     if (inDrone) {
       const S = inRun2 ? S2 : S1, ao = activeOrder(t, DR, S);
-      if (!inRun2) paintManifest(`Manifest ${DRN.sys}-v2`, DR_ROWS_V2, ao, 'A failed component rolls the whole system back');
-      else paintManifest(`Manifest ${DRN.sys}-v2.1`, DR_ROWS_V21, ao, `${DRN.payload} firmware fixed · redeploy to the failed drone first`, 6);
-    } else paintManifest(`Manifest ${UGC.sys}-v2`, UG_ROWS, activeOrder(t, UG, S3), 'Independent modules · one coherent manifest');
+      if (!inRun2) paintManifest(`Manifest ${DRN.sys}-v2`, DR_ROWS_V2, ao, 'A failed component rolls the whole system back', -1, currentOf(t, DR, S1));
+      else paintManifest(`Manifest ${DRN.sys}-v2.1`, DR_ROWS_V21, ao, `${DRN.payload} firmware fixed · redeploy to the failed drone first`, 6, currentOf(t, DR, S2, v => v.replace(/-v2$/, '-v2.1')));
+    } else paintManifest(`Manifest ${UGC.sys}-v2`, UG_ROWS, activeOrder(t, UG, S3), 'Independent modules · one coherent manifest', -1, currentOf(t, UG, S3));
 
     let pk = null;
     if (t >= 7.2 && t < 9.0) pk = lin(t, 7.2, 9.0); else if (t >= 29.0 && t < 30.4) pk = lin(t, 29.0, 30.4); else if (t >= 43.2 && t < 44.6) pk = lin(t, 43.2, 44.6);
@@ -543,7 +563,7 @@ function build(cfg) {
 const q = new URLSearchParams(location.search);
 const cfg = { drone: q.get('drone') || 'lidar', ugv: q.get('ugv') || 'light' };
 let render = build(cfg);
-window.DURATION = D; window.renderAt = t => render(t);
+window.DURATION = D; window.renderAt = t => { clock = t; return render(t); };
 
 const $ = id => document.getElementById(id);
 const selDemo = $('selDemo'), scrub = $('scrub'), timeEl = $('time'), chapEl = $('chap'), bPlay = $('bPlay');
@@ -552,7 +572,9 @@ CHAPTERS.slice(1).forEach(c => { const m = document.createElement('i'); m.style.
   const b = document.createElement('b'); b.style.left = (c.a / D * 100) + '%'; b.textContent = c.label.split(' ')[0]; $('marks').appendChild(b); });
 $('selDrone').value = cfg.drone; $('selUgv').value = cfg.ugv;
 
+// ?t=<s> opens paused on that frame; ?loop restarts the range instead of holding the last frame.
 let t = q.has('t') ? parseFloat(q.get('t')) : 0, playing = !q.has('t') && !q.has('capture'), speed = 1, range = [0, D], last = performance.now();
+const loop = q.has('loop');
 if (q.has('capture')) document.body.classList.add('capture');
 const chapterAt = x => CHAPTERS.slice(1).find(c => x >= c.a && x < c.b) || CHAPTERS[CHAPTERS.length - 1];
 const fmt = x => `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
@@ -561,25 +583,39 @@ function seek(x) { t = clamp(x, 0, D - 0.001); draw(); }
 function draw() {
   render(t); scrub.value = t; txt(timeEl, `${fmt(t)} / ${fmt(D)}`);
   txt(chapEl, chapterAt(t).label); bPlay.textContent = playing ? '⏸' : '▶';
+  $('bNext').classList.toggle('hot', !playing && t >= range[1] - 0.01 && selDemo.value !== 'all');
 }
 function tick(now) {
-  const dt = (now - last) / 1000; last = now;
-  if (playing) { t += dt * speed; if (t >= range[1]) t = range[0]; }
+  const dt = (now - last) / 1000; last = now; clock += dt;
+  if (playing) {
+    t += dt * speed;
+    // End of the selected range: hold the last frame (live demo) unless ?loop (kiosk).
+    if (t >= range[1]) { if (loop) t = range[0]; else { t = range[1] - 0.001; playing = false; } }
+  }
   draw(); requestAnimationFrame(tick);
 }
 selDemo.onchange = e => { setRange(e.target.value); t = range[0]; playing = true; };
 $('selDrone').onchange = e => { cfg.drone = e.target.value; render = build(cfg); draw(); };
 $('selUgv').onchange = e => { cfg.ugv = e.target.value; render = build(cfg); draw(); };
 $('selSpeed').onchange = e => { speed = parseFloat(e.target.value); };  // '1.5×' -> 1.5
-bPlay.onclick = () => { playing = !playing; draw(); };
+// Play at the held last frame restarts the range.
+function togglePlay() { if (!playing && t >= range[1] - 0.01) t = range[0]; playing = !playing; }
+bPlay.onclick = () => { togglePlay(); draw(); };
 $('bBack').onclick = () => seek(t - 5); $('bFwd').onclick = () => seek(t + 5);
-$('bPrev').onclick = () => { const c = chapterAt(t); seek(t - c.a > 1.5 ? c.a : Math.max(0, c.a - 0.01) === 0 ? 0 : chapterAt(c.a - 0.01).a); };
-$('bNext').onclick = () => { const c = chapterAt(t); seek(c.b >= D ? 0 : c.b); };
+// Chapter navigation. With a single chapter selected the selection follows (so ⏭ at the held
+// last frame plays the next chapter); in Full story it just seeks. Always resumes playback.
+const CH = CHAPTERS.slice(1);
+function goChapter(c) {
+  if (selDemo.value !== 'all') { range = [c.a, c.b]; selDemo.value = c.key; }
+  t = c.a; playing = true; last = performance.now(); draw();
+}
+$('bPrev').onclick = () => { const c = chapterAt(t), i = CH.indexOf(c); goChapter(t - c.a > 1.5 || i <= 0 ? c : CH[i - 1]); };
+$('bNext').onclick = () => { const i = CH.indexOf(chapterAt(t)); goChapter(CH[(i + 1) % CH.length]); };
 $('bFull').onclick = () => { const a = $('app'); document.fullscreenElement ? document.exitFullscreen() : a.requestFullscreen(); };
 scrub.oninput = e => seek(parseFloat(e.target.value));
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') e.target.blur();
-  if (e.code === 'Space') { e.preventDefault(); playing = !playing; }
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
   else if (e.code === 'ArrowLeft') seek(t - 5); else if (e.code === 'ArrowRight') seek(t + 5);
   else if (e.code === 'ArrowUp') { e.preventDefault(); $('bPrev').click(); } else if (e.code === 'ArrowDown') { e.preventDefault(); $('bNext').click(); }
   else if (e.key === 'f') $('bFull').click();

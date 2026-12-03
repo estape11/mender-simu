@@ -8,6 +8,19 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
 
 ## [Unreleased]
 
+### Changed
+
+- Animación ATEC (`demo-atec-animation-v3.html`): al terminar el capítulo o
+  la historia se detiene en el último frame en vez de repetir en bucle
+  (presentación en vivo) con botón **Next chapter** que sigue al siguiente;
+  hélices y ruedas giran solo en `mission-ready` (quietas durante el update
+  y en `grounded`) y no se congelan al pausar; tras el rollback el dron
+  vuelve a operar en v1 (`mission-ready · rolled back`, payload "kept v1");
+  columna CURRENT en la tarjeta del manifest (versión instalada por
+  `component_type`, junto a TARGET y ORDER); `?loop` conserva el modo
+  kiosco; docs del reproductor con
+  `?demo=c1&t=0` para abrir pausada (#56).
+
 ### Added
 
 - Flota de la demo ATEC como System devices (#55): campo `profile:` para
