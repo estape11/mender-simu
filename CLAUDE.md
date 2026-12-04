@@ -27,7 +27,7 @@ Dos clases de dispositivo:
 python3 -m venv venv && source venv/bin/activate
 pip install -e .                 # instala runtime + herramientas de dev
 
-pytest                           # correr tests (178, todos deben pasar)
+pytest                           # correr tests (181, todos deben pasar)
 pytest --cov --cov-report=term-missing   # cobertura; gate: fail_under=55 (ver pyproject)
 black --check src/ tests/        # formato (gate de CI)
 flake8 src/ tests/               # lint (gate de CI)
@@ -92,8 +92,11 @@ verde; sin verde no se mergea. Dependencias con cotas superiores en
   componentes); exactamente un `system_component` por topología; la unidad
   de deploy es el Manifest. Protocolo completo:
   `docs/orchestrator-simulation.md`.
-- **Demos en vivo:** el fallo por componente es aleatorio (`success_rate`);
-  para que falle *ese* device en *ese* componente usar
+- **Demos en vivo:** `success_rate` es la probabilidad de éxito **por
+  deployment** (una tirada por device, igual que en los devices estándar;
+  `0.5` = la mitad de los deployments falla, tenga el system 3 u 11
+  componentes); si falla, el componente que no commitea se elige al azar.
+  Para que falle *ese* device en *ese* componente usar
   `simulator.fault_injection` (`device_id` acepta el `device_id` interno o
   un valor de identidad como `UAS-0142`; `times` es el presupuesto de fallos
   y se resetea al reiniciar). Los systems reportan `mission_status`

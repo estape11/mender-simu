@@ -63,6 +63,16 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
 
 ### Fixed
 
+- `success_rate` en el tier System se aplica **por deployment**, no por
+  componente (#58): antes la probabilidad real de éxito era
+  `success_rate ** N` (con 11 componentes, `0.5` daba 0,05 % y `0.9` un
+  31 %), así que cualquier valor < 1 convertía la flota en una demo frágil.
+  Ahora hay una tirada por deployment, como en los devices estándar, y si
+  falla el componente que no commitea se elige al azar entre los pendientes
+  (el rollback sigue mostrando de 0 a N-1 componentes restaurados).
+  `fault_injection` no cambia. Docs (`README`, `CLAUDE.md`,
+  `orchestrator-simulation.md`) alineados.
+
 - CI: job de tests fijado a `ubuntu-22.04` — `ubuntu-latest` (26.04) dejó
   de proveer Python 3.9, rompiendo el gate `test (3.9)` en todos los PRs.
 
