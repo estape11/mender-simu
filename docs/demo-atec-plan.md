@@ -76,7 +76,7 @@ Gaps para la demo:
 | G1 | Identidad, atributos estáticos y telemetría por componente se despachan por **nombre de industria** (`profiles.py`, dicts `generators`/`enrichers`/`updaters`). Tres tipos de dron = tres industrias = tres entradas en cada dict. | `simulation/profiles.py` | Sin esto, un dron se identifica como `DEV-00000003` |
 | G2 | `_site_token` tiene el ancho hardcodeado por nombre (`grid_site` = 4). | `profiles.py:647` | IDs feos (`UAS-L-001` vs `UAS-0142`) |
 | G3 | El script de material tiene los perfiles **hardcodeados** y solo genera `v1`/`v2`. | `scripts/create-orchestrator-material.sh` | Test-Fix-Test necesita `v2` (rota) y `v2.1` (arreglada) |
-| G4 | El fallo es **aleatorio** (`success_rate` por componente). | `system_simulator.py:_stage_install_components` | Una demo en vivo necesita que falle **el dron que uno dice, en el componente que uno dice** |
+| G4 | El fallo es **aleatorio** (`success_rate`; hasta #58 se tiraba por componente). | `system_simulator.py:_stage_install_components` | Una demo en vivo necesita que falle **el dron que uno dice, en el componente que uno dice** |
 | G5 | Un System no reporta estado operacional; durante un update no se distingue "en mantenimiento" de "disponible". | `system_simulator.py` | Capacidad 5 (disponibilidad continua) se ve solo por omisión |
 | G6 | Los logs de fallo son genéricos de orchestrator; no mencionan el backend (ostree/swupdate) que ejecutó el update. | `_generate_orchestrator_logs` | Historia "Mender envuelve tu OTA existente" (opcional) |
 | G7 | Todos los systems de una industria arrancan en la **misma** versión. | `generate_components` | Capacidad 1 (baselines): es más convincente partir de una flota heterogénea y **converger** |

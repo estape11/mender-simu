@@ -284,7 +284,13 @@ class SystemDeviceSimulator(DeviceSimulator):
         status.status = "installing"
         await self.db.save_deployment_status(status)
 
-        success_rate = self.config.simulator.success_rate
+        # One draw per deployment, like standard devices: with
+        # success_rate = 0.5 half of the deployments fail, whatever the
+        # number of components. A failing deployment breaks on one pending
+        # component chosen at random (so rollbacks of 0..N-1 components all
+        # show up); drawing per component would make the real success
+        # probability success_rate ** len(steps) instead.
+        fail_at = self._pick_failing_component(steps)
         updated: List[Dict[str, Any]] = []
 
         try:
@@ -306,7 +312,7 @@ class SystemDeviceSimulator(DeviceSimulator):
                 await asyncio.sleep(random.uniform(1, 3))
 
                 forced = self._consume_fault(step, deployment)
-                if forced or random.random() >= success_rate:
+                if forced or comp_id == fail_at:
                     await self._rollback_components(deployment, status, step, updated)
                     return
 
@@ -331,6 +337,18 @@ class SystemDeviceSimulator(DeviceSimulator):
             raise
 
         await self._stage_system_success(deployment, status, updated)
+
+    def _pick_failing_component(self, steps: List[Dict[str, Any]]) -> Optional[str]:
+        """Decide, once per deployment, whether it fails and on which component.
+
+        Returns the component_id that will fail to commit, or None when the
+        deployment succeeds (or has nothing to install). The probability of
+        success is exactly ``simulator.success_rate``.
+        """
+        pending = [step for step in steps if not step["skip"]]
+        if not pending or random.random() < self.config.simulator.success_rate:
+            return None
+        return random.choice(pending)["component_id"]
 
     async def _rollback_components(
         self,
