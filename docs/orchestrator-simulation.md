@@ -389,6 +389,23 @@ consulta en el deployment, como en Mender real). Plan, topologías y guion capac
 `docs/demo-atec-plan.md`; config lista: `config/config.atec-demo.yaml`;
 material: `VERSIONS="v1 v2 v2.1" create-orchestrator-material.sh atec`.
 
+## 5d. Demo Drone Dominance: drones consumibles (`uas_system`)
+
+Dos mission areas del Drone Dominance Program como industrias sobre el
+mismo perfil `uas_system`: `dd_deep_strike` (`dd-deep-strike`, A-0417..)
+y `dd_cqb` (`dd-cqb`, B-0088..); `id_token_prefix` pone la mission area en
+el tail number. Cada dron: autonomy compute (system component) +
+flight-controller, esc ×4, gnss-ins, c2-link, video-link,
+target-recognition, battery-mgmt y payload-interface; `vendor`, `lot` y
+`mission_area` van en el inventario para grupos dinámicos por lote. El
+guion es un fix del vendor que solo cambia dos tipos de componente:
+`FIX_SCOPE="gnss-ins c2-link"` en `create-orchestrator-material.sh dd`
+genera `alpha-ds-v2.4` con nav y link en v2.4 y el resto en v2.3, y el
+simulador salta los componentes ya en target (`already at …, skipping`),
+como hace el Orchestrator real (el manifest es un estado objetivo). Runbook:
+`docs/demo-drone-dominance.md`; config: `config/config.dd-demo.yaml`;
+animación: `docs/demo-drone-dominance-animation.html`.
+
 ## 6. Fases de implementación sugeridas
 
 1. **F1 — Protocolo**: `tier` en AuthClient + inventario de componentes estático
