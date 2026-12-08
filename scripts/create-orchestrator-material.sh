@@ -12,9 +12,17 @@
 # Profiles: system-core grid-site ev-platform ev-charging-hub
 #           uas-lidar uas-radar uas-eo ugv-light ugv-logistics
 #           atec (= the five ATEC demo profiles, see docs/demo-atec-plan.md)
+#           alpha-ds alpha-cqb
+#           dd (= the two Drone Dominance profiles, see docs/demo-drone-dominance.md)
 #
 # VERSIONS="v1 v2 v2.1" selects the manifest/component versions generated
 # (default "v1 v2"; Test-Fix-Test demos want a broken v2 and a fixed v2.1).
+#
+# FIX_SCOPE="gnss-ins c2-link" restricts every version after the first to
+# those component types: the other components keep the first version's
+# artifact, so later manifests only change the listed components and the
+# Orchestrator reports the rest as already installed (Drone Dominance:
+# a vendor fix touches the nav and the C2 link, not the whole drone).
 #
 # To upload, set MENDER_URL (default https://hosted.mender.io) and TOKEN (a
 # PAT of the target tenant). Component artifacts go to the classic artifacts
@@ -29,20 +37,30 @@ OUTPUT_DIR="${2:-./artifacts/orchestrator}"
 GEN=scripts/mender-orchestrator-manifest-gen
 MENDER_URL="${MENDER_URL:-https://hosted.mender.io}"
 VERSIONS="${VERSIONS:-v1 v2}"
-ALL_PROFILES="system-core grid-site ev-platform ev-charging-hub uas-lidar uas-radar uas-eo ugv-light ugv-logistics"
+FIX_SCOPE="${FIX_SCOPE:-}"
+ALL_PROFILES="system-core grid-site ev-platform ev-charging-hub uas-lidar uas-radar uas-eo ugv-light ugv-logistics alpha-ds alpha-cqb"
 ATEC_PROFILES="uas-lidar uas-radar uas-eo ugv-light ugv-logistics"
+DD_PROFILES="alpha-ds alpha-cqb"
 
 usage() {
     echo "Usage: $0 <profile|atec> [output_dir]"
     echo "Profiles: $ALL_PROFILES"
     echo "  atec = $ATEC_PROFILES"
+    echo "  dd   = $DD_PROFILES"
     echo "Env: VERSIONS=\"v1 v2 v2.1\" (default \"$VERSIONS\"), TOKEN=<PAT> to upload"
+    echo "     FIX_SCOPE=\"gnss-ins c2-link\" (versions after the first only touch these)"
     exit 1
 }
 
 # "atec" fans out to the five demo profiles, one run each
 if [ "$PROFILE" = "atec" ]; then
     for p in $ATEC_PROFILES; do
+        "$0" "$p" "$OUTPUT_DIR"
+    done
+    exit 0
+fi
+if [ "$PROFILE" = "dd" ]; then
+    for p in $DD_PROFILES; do
         "$0" "$p" "$OUTPUT_DIR"
     done
     exit 0
@@ -85,6 +103,16 @@ case "$PROFILE" in
         SYSTEM_TYPE="ugv-logistics"
         COMPONENTS="autonomy-compute:ec-os:10 autonomy-stack:autodrive:20 drive-by-wire:dbw-fw:30 lidar:ugv-lidar-fw:40 radar-4d:ugv-radar-fw:41 comms-module:vektor:50 mesh-radio:mesh-fw:51 c2-agent:terralink:60"
         ;;
+    # Drone Dominance demo: one consumable FPV-class drone per mission area
+    # (A = Deep Strike, B = CQB) from vendor "alpha"; manifest name carries
+    # the vendor (each vendor ships its own firmware), system_type the mission
+    alpha-ds|alpha-cqb)
+        case "$PROFILE" in
+            alpha-ds)  SYSTEM_TYPE="dd-deep-strike" ;;
+            alpha-cqb) SYSTEM_TYPE="dd-cqb" ;;
+        esac
+        COMPONENTS="autonomy-compute:ac-os:10 flight-controller:fc-fw:20 esc:esc-fw:25 gnss-ins:nav-fw:30 c2-link:link-fw:40 video-link:vtx-fw:50 target-recognition:atr-model:55 battery-mgmt:bms-fw:60 payload-interface:pi-fw:70"
+        ;;
     *) usage ;;
 esac
 
@@ -95,6 +123,21 @@ command -v mender-artifact >/dev/null || {
 
 mkdir -p "$OUTPUT_DIR"
 echo "Creating Orchestrator material for $PROFILE in $OUTPUT_DIR (versions: $VERSIONS)"
+[ -n "$FIX_SCOPE" ] && echo "  fix scope (versions after the first): $FIX_SCOPE"
+BASE_VERSION="${VERSIONS%% *}"
+
+# Version an artifact of component type $1 carries in manifest version $2:
+# $2 itself, unless FIX_SCOPE is set and does not list the type (then the
+# component stays at the first version)
+component_version() {
+    local ctype="$1" v="$2" scoped
+    [ -z "$FIX_SCOPE" ] && { echo "$v"; return; }
+    [ "$v" = "$BASE_VERSION" ] && { echo "$v"; return; }
+    for scoped in $FIX_SCOPE; do
+        [ "$scoped" = "$ctype" ] && { echo "$v"; return; }
+    done
+    echo "$BASE_VERSION"
+}
 
 # Files produced by THIS run (the upload step only touches these, so
 # profiles sharing an output dir don't re-upload each other's material)
@@ -107,6 +150,7 @@ for v in $VERSIONS; do
         CTYPE="${spec%%:*}"
         rest="${spec#*:}"
         PREFIX="${rest%%:*}"
+        [ "$(component_version "$CTYPE" "$v")" = "$v" ] || continue
         NAME="$PREFIX-$v"
         mender-artifact write module-image \
             --type "${CTYPE}-interface" \
@@ -138,7 +182,7 @@ for v in $VERSIONS; do
             PREFIX="${rest%%:*}"
             ORDER="${rest#*:}"
             echo "  $CTYPE:"
-            echo "    artifact_name: $PREFIX-$v"
+            echo "    artifact_name: $PREFIX-$(component_version "$CTYPE" "$v")"
             echo "    update_strategy: { order: $ORDER }"
         done
     } > "$YAML"

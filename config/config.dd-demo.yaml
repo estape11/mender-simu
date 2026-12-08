@@ -1,0 +1,184 @@
+# Demo Drone Dominance: drones consumibles (FPV-class) gestionados como
+# Systems con Mender Orchestrator. Ver docs/demo-drone-dominance.md y la
+# animacion docs/demo-drone-dominance-animation.html.
+#
+#   - Mission Area A, Deep Strike (5-20 km): vendor alpha, lote 07, 6 drones
+#     A-0417 .. A-0422, system_type dd-deep-strike
+#   - Mission Area B, CQB (<2 km, indoor): vendor alpha, lote 04, 6 drones
+#     B-0088 .. B-0093, system_type dd-cqb
+#
+# Cada dron es un System: autonomy compute (host del Orchestrator) + 8 tipos
+# de componente con firmware. El manifest lleva el vendor en el nombre
+# (alpha-ds-v2.3) porque cada vendor entrega su propio firmware; el
+# system_type lleva la mision para los grupos dinamicos.
+#
+# Credenciales: copiar a config/config.dd-demo.local.yaml (gitignoreado) y
+# rellenar tenant_token (enterprise, max_system_devices >= 12). Sin PAT los
+# devices quedan Pending y se aceptan en la UI; el material se sube con el
+# JWT de mender-cli (~/.cache/mender/authtoken).
+#
+# Material (baseline v2.3 + fix v2.4 que solo toca gnss-ins y c2-link):
+#   VERSIONS="v2.3 v2.4" FIX_SCOPE="gnss-ins c2-link" TOKEN=<JWT> \
+#     ./scripts/create-orchestrator-material.sh dd
+# Correr:
+#   python -m mender_simulator -c config/config.dd-demo.local.yaml
+
+server:
+  url: "https://hosted.mender.io"
+  tenant_token: ""
+  poll_interval: 15
+  personal_access_token: ""
+
+simulator:
+  success_rate: 1.0            # el lote converge limpio...
+  log_file: "dd-demo.log"
+  log_level: "INFO"
+  database_path: "dd-demo.db"
+  # ...salvo A-0421, que no commitea el c2-link con alpha-ds-v2.4 (una vez)
+  # y hace rollback coordinado a v2.3: queda mission-ready en el manifest
+  # anterior y el fallo se ve en el deployment. El redeploy pasa.
+  fault_injection:
+    - device_id: "A-0421"
+      component_type: "c2-link"
+      artifact_name: "alpha-ds-v2.4"
+      times: 1
+
+industries:
+  automotive:      { enabled: false }
+  smart_buildings: { enabled: false }
+  medical:         { enabled: false }
+  industrial_iot:  { enabled: false }
+  retail:          { enabled: false }
+  ev_charging:     { enabled: false }
+
+  # ---- Mission Area A: Deep Strike. Un system_type por mision (grupos
+  # dinamicos y manifests independientes); perfil de codigo uas_system.
+  dd_deep_strike:
+    enabled: true
+    profile: uas_system
+    preauth: true
+    count: 6
+    bandwidth_kbps: 400
+    tier: "system"
+    system_type: "dd-deep-strike"
+    id_prefix: "DD"
+    id_format: "DD-{tail_number}"
+    id_token_prefix: "A"         # A-0417 ..
+    site_number_start: 417
+    site_token_width: 4
+    payload_class: "deep-strike"
+    airframe: "fpv-10in"
+    inventory:
+      device_type: "fpv-10in-ds"
+      artifact_name: "alpha-ds-v2.3"     # manifest instalado (nombre verbatim)
+      kernel_version: "6.1.0-dd-rt"
+      vendor: "alpha"
+      lot: "07"
+      mission_area: "A"
+      program_phase: "II"
+    components:
+      - component_type: "autonomy-compute"
+        id_format: "AC-{tail}"
+        initial_version: "ac-os-v2.3"
+        system_component: true           # host del orchestrator (rootfs-image)
+      - component_type: "flight-controller"
+        id_format: "FC-{tail}"
+        initial_version: "fc-fw-v2.3"
+        attrs: { bus: "uart" }
+      - component_type: "esc"
+        id_format: "ESC-{tail}-{n}"
+        count: 4
+        initial_version: "esc-fw-v2.3"
+        attrs: { bus: "dshot" }
+      - component_type: "gnss-ins"
+        id_format: "NAV-{tail}"
+        initial_version: "nav-fw-v2.3"
+        attrs: { bus: "uart" }
+      - component_type: "c2-link"
+        id_format: "RL-{tail}"
+        initial_version: "link-fw-v2.3"
+        attrs: { bus: "uart" }
+      - component_type: "video-link"
+        id_format: "VTX-{tail}"
+        initial_version: "vtx-fw-v2.3"
+        attrs: { bus: "mipi" }
+      - component_type: "target-recognition"
+        id_format: "ATR-{tail}"
+        initial_version: "atr-model-v2.3"
+        attrs: { bus: "ipc" }
+      - component_type: "battery-mgmt"
+        id_format: "BMS-{tail}"
+        initial_version: "bms-fw-v2.3"
+        attrs: { bus: "smbus" }
+      - component_type: "payload-interface"
+        id_format: "PI-{tail}"
+        initial_version: "pi-fw-v2.3"
+        attrs: { bus: "can", function: "safe-and-arm" }
+
+  # ---- Mission Area B: CQB (close quarters, indoor).
+  dd_cqb:
+    enabled: true
+    profile: uas_system
+    preauth: true
+    count: 6
+    bandwidth_kbps: 400
+    tier: "system"
+    system_type: "dd-cqb"
+    id_prefix: "DD"
+    id_format: "DD-{tail_number}"
+    id_token_prefix: "B"         # B-0088 ..
+    site_number_start: 88
+    site_token_width: 4
+    payload_class: "cqb"
+    airframe: "fpv-7in"
+    inventory:
+      device_type: "fpv-7in-cqb"
+      artifact_name: "alpha-cqb-v2.3"
+      kernel_version: "6.1.0-dd-rt"
+      vendor: "alpha"
+      lot: "04"
+      mission_area: "B"
+      program_phase: "II"
+    components:
+      - component_type: "autonomy-compute"
+        id_format: "AC-{tail}"
+        initial_version: "ac-os-v2.3"
+        system_component: true
+      - component_type: "flight-controller"
+        id_format: "FC-{tail}"
+        initial_version: "fc-fw-v2.3"
+        attrs: { bus: "uart" }
+      - component_type: "esc"
+        id_format: "ESC-{tail}-{n}"
+        count: 4
+        initial_version: "esc-fw-v2.3"
+        attrs: { bus: "dshot" }
+      - component_type: "gnss-ins"
+        id_format: "NAV-{tail}"
+        initial_version: "nav-fw-v2.3"
+        attrs: { bus: "uart" }
+      - component_type: "c2-link"
+        id_format: "RL-{tail}"
+        initial_version: "link-fw-v2.3"
+        attrs: { bus: "uart" }
+      - component_type: "video-link"
+        id_format: "VTX-{tail}"
+        initial_version: "vtx-fw-v2.3"
+        attrs: { bus: "mipi" }
+      - component_type: "target-recognition"
+        id_format: "ATR-{tail}"
+        initial_version: "atr-model-v2.3"
+        attrs: { bus: "ipc" }
+      - component_type: "battery-mgmt"
+        id_format: "BMS-{tail}"
+        initial_version: "bms-fw-v2.3"
+        attrs: { bus: "smbus" }
+      - component_type: "payload-interface"
+        id_format: "PI-{tail}"
+        initial_version: "pi-fw-v2.3"
+        attrs: { bus: "can", function: "safe-and-arm" }
+
+error_messages:
+  - "##### [c2-link-interface] Failing ArtifactCommit"
+  - "##### [gnss-ins-interface] Failing ArtifactCommit"
+  - "Component update failed: ArtifactCommit returned non-zero"

@@ -30,6 +30,23 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
 
 ### Added
 
+- Demo Drone Dominance (#59): industrias `dd_deep_strike` / `dd_cqb`
+  (Mission Area A Deep Strike / B CQB) sobre el perfil `uas_system`, con
+  `id_token_prefix` para poner la mission area en el tail number
+  (`A-0417`, `B-0088`); cada dron es un System de autonomy compute +
+  flight-controller, esc ×4, gnss-ins, c2-link, video-link,
+  target-recognition, battery-mgmt y payload-interface, con `vendor`,
+  `lot` y `mission_area` en inventario para grupos por lote. Config
+  `config/config.dd-demo.yaml` (12 drones, `A-0421` hace rollback del
+  `c2-link` con `alpha-ds-v2.4`). `create-orchestrator-material.sh`:
+  perfiles `alpha-ds` / `alpha-cqb` (`dd` genera ambos) y `FIX_SCOPE` para
+  que las versiones posteriores a la primera solo toquen los tipos listados
+  (manifest `alpha-ds-v2.4` con nav y link en v2.4 y el resto en v2.3: el
+  simulador salta los componentes ya en target, como el Orchestrator).
+  Runbook `docs/demo-drone-dominance.md` y animación
+  `docs/demo-drone-dominance-animation.html` (reproductor de la v3 de ATEC,
+  5 capítulos, selector Deep Strike / CQB, dron con silueta de tiltrotor).
+
 - Flota de la demo ATEC como System devices (#55): campo `profile:` para
   que varias industrias compartan un perfil de código; perfiles
   `uas_system` (3 tipos de dron: LIDAR / RADAR / EO-IR, mission computer

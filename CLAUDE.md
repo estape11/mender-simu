@@ -17,9 +17,12 @@ Dos clases de dispositivo:
   actualizan con Manifests): `system_core`, `grid_site`, `ev_vehicle`,
   `charging_hub`, y los de la demo ATEC (`uas_system` para los 3 tipos de
   dron, `ugv_system` para los 2 tipos de UGV; varias industrias comparten un
-  perfil de código vía `profile:`). Ver **`docs/orchestrator-simulation.md`**
-  y **`docs/demo-atec-plan.md`** (config lista: `config/config.atec-demo.yaml`;
-  runbook validado contra el tenant: `docs/demo-atec.md`).
+  perfil de código vía `profile:`) y los de la demo Drone Dominance
+  (`dd_deep_strike` / `dd_cqb`, también sobre `uas_system`; runbook
+  `docs/demo-drone-dominance.md`, config `config/config.dd-demo.yaml`).
+  Ver **`docs/orchestrator-simulation.md`** y **`docs/demo-atec-plan.md`**
+  (config lista: `config/config.atec-demo.yaml`; runbook validado contra el
+  tenant: `docs/demo-atec.md`).
 
 ## Setup y comandos
 
@@ -27,7 +30,7 @@ Dos clases de dispositivo:
 python3 -m venv venv && source venv/bin/activate
 pip install -e .                 # instala runtime + herramientas de dev
 
-pytest                           # correr tests (181, todos deben pasar)
+pytest                           # correr tests (191, todos deben pasar)
 pytest --cov --cov-report=term-missing   # cobertura; gate: fail_under=55 (ver pyproject)
 black --check src/ tests/        # formato (gate de CI)
 flake8 src/ tests/               # lint (gate de CI)

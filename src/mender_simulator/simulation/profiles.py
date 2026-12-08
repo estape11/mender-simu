@@ -295,10 +295,13 @@ class IndustryProfile:
 
         Uses the site token so component ids share the tail number
         (`site_number_start: 140`, `site_token_width: 4` -> UAS-0140).
+        `id_token_prefix` overrides the prefix (Drone Dominance lots use the
+        mission area: `id_token_prefix: "A"` -> A-0417).
         """
+        prefix = self.config.extra_config.get("id_token_prefix", "UAS")
         return {
             "mac": self._generate_mac(),
-            "tail_number": f"UAS-{self._site_token(index)}",
+            "tail_number": f"{prefix}-{self._site_token(index)}",
         }
 
     def _generate_ugv_system_identity(self, index: int) -> Dict[str, str]:
