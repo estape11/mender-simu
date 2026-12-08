@@ -1,6 +1,7 @@
 """Tests for System tier devices (Mender Orchestrator)."""
 
 import io
+import random
 import json
 import tarfile
 
@@ -497,8 +498,12 @@ class TestManifestDeploymentFlow:
             "GW-001/system-core-v2"
         ]
 
-    async def test_manifest_failure_rolls_back_components(self):
+    async def test_manifest_failure_rolls_back_components(self, monkeypatch):
+        import mender_simulator.simulation.system_simulator as mod
+
         simulator, deployment = self.make_simulator(success_rate=0.0)
+        # the failing component is random among the pending ones: pin the first
+        monkeypatch.setattr(mod.random, "choice", lambda seq: seq[0])
 
         await simulator._process_deployment(deployment)
 
@@ -511,6 +516,50 @@ class TestManifestDeploymentFlow:
         # failure logs name the culprit component
         messages = [log["message"] for log in simulator.deployments_client.logs]
         assert any("GW-001" in m and "gateway" in m for m in messages)
+
+    async def test_failure_breaks_on_a_random_pending_component(self, monkeypatch):
+        import mender_simulator.simulation.system_simulator as mod
+
+        simulator, deployment = self.make_simulator(success_rate=0.5)
+        # draw >= success_rate -> this deployment fails; pick the last component
+        monkeypatch.setattr(mod.random, "random", lambda: 0.51)
+        monkeypatch.setattr(mod.random, "choice", lambda seq: seq[-1])
+
+        await simulator._process_deployment(deployment)
+
+        assert simulator.deployments_client.statuses[-1] == "failure"
+        # gateway and the first rtos were updated and then rolled back
+        components = simulator.device.components_data
+        assert all(
+            c["version"] in ("gateway-v1", "rtos-v1") for c in components.values()
+        )
+        messages = [log["message"] for log in simulator.deployments_client.logs]
+        assert any("component R-001-2 (rtos) did not commit" in m for m in messages)
+        assert any("Rollback: component GW-001" in m for m in messages)
+        assert any("Rollback: component R-001-1" in m for m in messages)
+
+    async def test_draw_below_success_rate_succeeds(self, monkeypatch):
+        import mender_simulator.simulation.system_simulator as mod
+
+        simulator, deployment = self.make_simulator(success_rate=0.5)
+        monkeypatch.setattr(mod.random, "random", lambda: 0.49)
+
+        await simulator._process_deployment(deployment)
+
+        assert simulator.deployments_client.statuses[-1] == "success"
+
+    async def test_success_rate_is_per_deployment_not_per_component(self):
+        # 3 components: a per-component draw would succeed 0.5**3 = 12.5 % of
+        # the time; the configured rate must hold for the deployment as a whole.
+        random.seed(20261203)
+        runs = 200
+        successes = 0
+        for _ in range(runs):
+            simulator, deployment = self.make_simulator(success_rate=0.5)
+            await simulator._process_deployment(deployment)
+            successes += simulator.deployments_client.statuses[-1] == "success"
+
+        assert 0.4 <= successes / runs <= 0.6
 
     async def test_inventory_submitted_via_put_with_patch_fallback(self):
         simulator, deployment = self.make_simulator(success_rate=1.0)

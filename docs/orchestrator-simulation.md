@@ -276,8 +276,10 @@ src/mender_simulator/
    - Ordena `component_types` por `update_strategy.order` y los "instala" en
      secuencia (sleep por componente, progress por etapas Downloading →
      Installing → Rebooting como hoy).
-   - `success_rate` aplica **por componente**: si un componente falla, rollback
-     de los ya instalados (restaurar `components_data` previo) y reporte de
+   - `success_rate` aplica **por deployment** (una tirada por device, como en
+     los devices estándar; tirar por componente daría `success_rate ** N`).
+     Si el deployment falla, se elige al azar un componente pendiente como
+     culpable: rollback de los ya instalados (restaurar `components_data` previo) y reporte de
      `failure` con logs estilo orchestrator que nombran al componente culpable:
      `"##### [rtos-interface 2] Failing ArtifactCommit"` /
      `"Rollback: component LS-04-2 (line-sensor) restored to lsensor-fw-v1"`.

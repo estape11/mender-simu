@@ -101,8 +101,9 @@ industries:
 
 **Notas:**
 - `device_type` es parte del inventory, no del identity
-- `success_rate` en config.yaml controla la tasa de éxito global (0.8 = 80%);
-  en perfiles system aplica **por componente**
+- `success_rate` en config.yaml controla la tasa de éxito global (0.8 = 80%)
+  **por deployment**, también en perfiles system: si el deployment falla, el
+  componente que no commitea se elige al azar y los anteriores hacen rollback
 
 ### Atributos de Inventario
 
