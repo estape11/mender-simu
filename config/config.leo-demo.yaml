@@ -1,0 +1,102 @@
+# Demo constelacion LEO: 12 satelites gestionados como Systems con Mender
+# Orchestrator (perfil aerospace_system, system_type leo-bus-v2). Ver
+# docs/orchestrator-simulation.md 5e.
+#
+#   - OBC en Buildroot (host del orchestrator, rootfs A/B), S-Band (uart),
+#     EPS / ADCS / propulsion (can), star tracker y payload X-Band SDR (spw)
+#   - Enlace de 64 kbps: con artifacts reales se ve por que hacen falta
+#     Mender Gateway (cache en estacion terrena) y delta updates
+#   - Flota heterogenea: hw_revision rev-b / rev-c y orbit_plane al azar,
+#     para grupos dinamicos (actualizar solo los rev-b sin tocar los rev-c)
+#
+# Credenciales: copiar a config/config.leo-demo.local.yaml (gitignoreado) y
+# rellenar tenant_token (enterprise, max_system_devices >= 12).
+#
+# Material (manifests v1 / v2 + artifacts de los 7 subsistemas):
+#   VERSIONS="v1 v2" TOKEN=<JWT> ./scripts/create-orchestrator-material.sh leo-bus-v2
+# Correr:
+#   python -m mender_simulator -c config/config.leo-demo.local.yaml
+
+server:
+  url: "https://hosted.mender.io"
+  tenant_token: ""
+  poll_interval: 30            # las ventanas de contacto reales son mas largas
+  personal_access_token: ""
+
+simulator:
+  success_rate: 1.0
+  log_file: "leo-demo.log"
+  log_level: "INFO"
+  database_path: "leo-demo.db"
+  # SAT-LEO-004 no commitea el ADCS con leo-bus-v2-v2 (una vez): el log del
+  # deployment nombra el subsistema y el bus ("ADCS-004: checksum mismatch
+  # on CAN bus") y la radio y el EPS, ya actualizados, vuelven a v1.
+  fault_injection:
+    - device_id: "SAT-LEO-004"
+      component_type: "adcs-controller"
+      artifact_name: "leo-bus-v2-v2"
+      times: 1
+
+industries:
+  automotive:      { enabled: false }
+  smart_buildings: { enabled: false }
+  medical:         { enabled: false }
+  industrial_iot:  { enabled: false }
+  retail:          { enabled: false }
+  ev_charging:     { enabled: false }
+
+  leo_satellite:
+    enabled: true
+    profile: aerospace_system
+    preauth: true
+    count: 12
+    bandwidth_kbps: 64
+    tier: "system"
+    system_type: "leo-bus-v2"
+    id_prefix: "SAT"
+    id_format: "SAT-{spacecraft_id}"
+    id_token_prefix: "SAT-LEO"   # SAT-LEO-001 .. SAT-LEO-012
+    site_number_start: 1
+    os_build: "buildroot-2026.02"
+    hw_revisions: ["rev-b", "rev-c"]
+    orbit_planes: ["SSO-500km", "LEO-550km-INC45"]
+    gateway_nodes: ["GS-NORTH-01", "GS-SOUTH-02"]
+    transport_layer: "proprietary-rf-api"
+    inventory:
+      device_type: "obc-linux-buildroot"
+      artifact_name: "leo-bus-v2-v1"
+      kernel_version: "6.6.0-obc"
+    components:
+      - component_type: "sband-transceiver"
+        id_format: "RF-SBAND-{site_id}"
+        initial_version: "sband-fw-v1"
+        attrs: { bus: "uart" }
+      - component_type: "eps-power-unit"
+        id_format: "EPS-{site_id}"
+        initial_version: "eps-fw-v1"
+        attrs: { bus: "can" }
+      - component_type: "adcs-controller"
+        id_format: "ADCS-{site_id}"
+        initial_version: "adcs-rtos-v1"
+        attrs: { bus: "can" }
+      - component_type: "star-tracker"
+        id_format: "STR-{site_id}"
+        initial_version: "str-fw-v1"
+        attrs: { bus: "spw" }
+      - component_type: "propulsion-controller"
+        id_format: "PROP-{site_id}"
+        initial_version: "prop-fw-v1"
+        attrs: { bus: "can" }
+      - component_type: "xband-payload-sdr"
+        id_format: "SDR-XBAND-{site_id}"
+        initial_version: "sdr-fpga-v1"
+        attrs: { bus: "spw" }
+      - component_type: "obc-host"
+        id_format: "OBC-{site_id}"
+        initial_version: "buildroot-os-v1"
+        system_component: true
+
+error_messages:
+  - "##### [adcs-controller-interface] Failing ArtifactCommit"
+  - "##### [obc-host-interface] Failing ArtifactCommit"
+  - "Component update failed: ArtifactCommit returned non-zero"

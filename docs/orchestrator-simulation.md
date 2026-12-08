@@ -406,6 +406,35 @@ como hace el Orchestrator real (el manifest es un estado objetivo). Runbook:
 `docs/demo-drone-dominance.md`; config: `config/config.dd-demo.yaml`;
 animación: `docs/demo-drone-dominance-animation.html`.
 
+## 5e. Constelación LEO (`aerospace_system`)
+
+Satélites de órbita baja como Systems: industria `leo_satellite`,
+`system_type: leo-bus-v2`, identidad `spacecraft_id` (`SAT-LEO-001`..,
+prefijo por `id_token_prefix`). Siete subsistemas con sus buses de
+aviónica: S-Band transceiver (uart) · EPS, ADCS y propulsión (can) · star
+tracker y payload X-Band SDR (spw) · OBC en Buildroot como system
+component (rootfs A/B). El orden del manifest es el inverso al habitual:
+radio (10) → EPS (20) → ADCS (30) → star tracker (31) → propulsión (32) →
+payload (40) → **OBC último (50)**, para no perder nunca el enlace con un
+satélite a medio actualizar; si un subsistema no commitea, los anteriores
+vuelven a su versión y el log del deployment nombra el subsistema y el bus
+(`##### [adcs-controller-interface] ADCS-004: checksum mismatch on CAN
+bus`), vía `IndustryProfile.component_failure_reason` (solo este perfil lo
+implementa; el resto conserva el log genérico).
+
+Inventario pensado para segmentar una flota heterogénea en grupos
+dinámicos: `hw_revision` (rev-b / rev-c), `orbit_plane`, `gateway_node`
+(estación terrena que hace de Mender Gateway), `os_build`, `comms_mode:
+gateway-proxy`, `transport_layer`; atributos non-realtime: pasos
+acumulados, estado del enlace, SOC de batería, modo de apuntamiento,
+propelente, calibración. `bandwidth_kbps: 64` (S-Band) hace visible en
+los tiempos de descarga por qué un enlace así necesita caché en el gateway
+y delta updates. El `poll_interval` sigue siendo global (`server.poll_interval`);
+no hay ventanas de contacto por industria. Config de referencia en
+`config/config.yaml` (deshabilitada) y demo lista en
+`config/config.leo-demo.yaml` (12 satélites, `SAT-LEO-004` falla el ADCS
+con `leo-bus-v2-v2`); material: `create-orchestrator-material.sh leo-bus-v2`.
+
 ## 6. Fases de implementación sugeridas
 
 1. **F1 — Protocolo**: `tier` en AuthClient + inventario de componentes estático
