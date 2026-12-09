@@ -453,6 +453,14 @@ async def main(config_path: str) -> None:
 
 def run():
     """CLI entry point."""
+    # `mender-simulator animate ...` generates a demo animation from a config
+    # and a scenario (see mender_simulator.animate); everything else runs
+    # the fleet.
+    if len(sys.argv) > 1 and sys.argv[1] == "animate":
+        from .animate.cli import main as animate_main
+
+        sys.exit(animate_main(sys.argv[2:]))
+
     parser = argparse.ArgumentParser(
         description="Mender Fleet Simulator - Simulate device fleets for Mender.io"
     )
