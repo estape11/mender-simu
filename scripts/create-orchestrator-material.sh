@@ -29,6 +29,10 @@
 # PAT of the target tenant). Component artifacts go to the classic artifacts
 # API; manifests MUST go to the manifests API (v1 since GA 1.0.0; the classic
 # artifacts endpoint rejects the mender-orchestrator-manifest type).
+# To replace a manifest, delete it first with
+#   DELETE $MENDER_URL/api/management/v1/deployments/manifests?name=<name>
+# (deleting it through the artifacts endpoint leaves it listed and the new
+# upload gets 409 "software with same name already exists").
 
 set -e
 cd "$(dirname "$0")/.."
@@ -109,7 +113,7 @@ case "$PROFILE" in
     # the orchestrator, Buildroot) last.
     leo-bus-v2)
         SYSTEM_TYPE="leo-bus-v2"
-        COMPONENTS="sband-transceiver:sband-fw:10 eps-power-unit:eps-fw:20 adcs-controller:adcs-rtos:30 star-tracker:str-fw:31 propulsion-controller:prop-fw:32 xband-payload-sdr:sdr-fpga:40 obc-host:buildroot-os:50"
+        COMPONENTS="sband-transceiver:sband-fw:10 eps-power-unit:eps-fw:20 adcs-controller:adcs-rtos:30 star-tracker:str-fw:31 propulsion-controller:prop-fw:32 xband-payload-sdr:sdr-fpga:40 obc-host:os:50"
         ;;
     # Drone Dominance demo: one consumable FPV-class drone per mission area
     # (A = Deep Strike, B = CQB) from vendor "alpha"; manifest name carries

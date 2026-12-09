@@ -306,9 +306,9 @@ industries:
     gateway_nodes: ["GS-NORTH-01", "GS-SOUTH-02"]
     transport_layer: "proprietary-rf-api"
     inventory:
-      device_type: "obc-linux-buildroot"
+      device_type: "obc-leo-bus-v2"
       artifact_name: "leo-bus-v2-v1"      # manifest instalado (nombre verbatim)
-      kernel_version: "6.6.0-obc"
+      kernel_version: "6.6.0-buildroot"
     components:                  # orden de update: radio -> EPS -> ADCS -> ... -> OBC
       - component_type: "sband-transceiver"
         id_format: "RF-SBAND-{site_id}"
@@ -336,7 +336,7 @@ industries:
         attrs: { bus: "spw" }
       - component_type: "obc-host"
         id_format: "OBC-{site_id}"
-        initial_version: "buildroot-os-v1"
+        initial_version: "os-v1"
         system_component: true   # host del orchestrator (rootfs A/B), se actualiza ultimo
 
 # Demo ATEC (drones + UGV, perfiles uas_system / ugv_system, fault injection):
