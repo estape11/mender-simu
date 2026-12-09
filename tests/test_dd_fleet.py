@@ -219,6 +219,9 @@ class TestVendorFixOnlyTouchesChangedComponents:
         for comp_id in ("AC-0421", "FC-0421", "ESC-0421-1", "BMS-0421"):
             assert components[comp_id]["version"].endswith("-v2.3"), comp_id
         assert simulator.device.inventory_data["artifact_name"] == "alpha-ds-v2.4"
+        # Current software (UI) = rootfs of the airframe computer, untouched
+        # by the v2.4 fix; the manifest is what moved to v2.4
+        assert simulator._inventory_extras()["rootfs-image.version"] == "ac-os-v2.3"
 
         # the seven components already at target (AC, FC, ESC x4, BMS) are
         # skipped; the deployment log is only uploaded on failure, so the
