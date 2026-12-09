@@ -44,7 +44,7 @@ component_types:
     artifact_name: sdr-fpga-v2
     update_strategy: { order: 40 }
   obc-host:
-    artifact_name: buildroot-os-v2
+    artifact_name: os-v2
     update_strategy: { order: 50 }
 """
 
@@ -68,7 +68,7 @@ def leo_industry(**overrides):
         id_prefix="SAT",
         id_format="SAT-{spacecraft_id}",
         inventory={
-            "device_type": "obc-linux-buildroot",
+            "device_type": "obc-leo-bus-v2",
             "artifact_name": "leo-bus-v2-v1",
         },
         tier="system",
@@ -102,7 +102,7 @@ def leo_industry(**overrides):
             {
                 "component_type": "obc-host",
                 "id_format": "OBC-{site_id}",
-                "initial_version": "buildroot-os-v1",
+                "initial_version": "os-v1",
                 "system_component": True,
             },
         ],
@@ -253,12 +253,10 @@ class TestLeoBusUpdate:
 
         assert simulator.deployments_client.statuses[-1] == "success"
         components = simulator.device.components_data
-        assert components["OBC-004"]["version"] == "buildroot-os-v2"
+        assert components["OBC-004"]["version"] == "os-v2"
         assert components["RF-SBAND-004"]["version"] == "sband-fw-v2"
         # Current software (UI) follows the OBC rootfs, not the manifest
-        assert (
-            simulator._inventory_extras()["rootfs-image.version"] == "buildroot-os-v2"
-        )
+        assert simulator._inventory_extras()["rootfs-image.version"] == "os-v2"
         updates = [m for m in caplog.messages if "updating component" in m]
         assert [m.split("updating component ")[1].split(" ")[0] for m in updates] == [
             "RF-SBAND-004",
@@ -302,7 +300,7 @@ class TestLeoBusUpdate:
         # the fault budget is spent: the redeploy brings the OBC to v2 last
         await simulator._process_deployment(self.deployment())
         assert simulator.deployments_client.statuses[-1] == "success"
-        assert components["OBC-004"]["version"] == "buildroot-os-v2"
+        assert components["OBC-004"]["version"] == "os-v2"
 
 
 class TestLeoConfigs:

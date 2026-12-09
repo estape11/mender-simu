@@ -10,6 +10,27 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
 
 ### Changed
 
+- Demo LEO: el OBC (`obc-host`, system component) reporta `os-v1` /
+  `os-v2` en vez de `buildroot-os-vN` (#66), que es lo que la UI muestra
+  como *Current software* (`rootfs-image.version`); el toolchain queda en
+  `os_build` (`buildroot-2026.02`) y `kernel_version` (`6.6.0-buildroot`);
+  `device_type` pasa a nombrar el hardware (`obc-leo-bus-v2`, como
+  `fpv-10in-ds` en los drones). `initial_version` en `config/config.yaml` y
+  `config/config.leo-demo.yaml`, triplete `obc-host:os:50` en
+  `create-orchestrator-material.sh`, tests y animación
+  `docs/animations/leo-constellation.html` regenerada.
+  Pruebas: `pytest` (226 passed), `black --check src/ tests/`,
+  `flake8 src/ tests/`, `shellcheck scripts/*.sh`; en el tenant `nt_leo`:
+  material re-subido (`VERSIONS="v1 v2" TOKEN=<JWT>
+  ./scripts/create-orchestrator-material.sh leo-bus-v2`), 12 satélites
+  reportan `rootfs-image.version = os-v1` y manifest `leo-bus-v2-v1`.
+  Hallazgos: borrar un manifest por `DELETE /deployments/artifacts/{id}`
+  devuelve 204 pero el manifest **sigue listado** en
+  `GET /deployments/manifests` (y el POST del nuevo da 409 "software with
+  same name already exists"); hay que usar
+  `DELETE /deployments/manifests?name=<nombre>` (204);
+  `DELETE /manifests/{id}` responde 405. Nota agregada al script.
+
 - `mission_status` de los systems ya no tiene el estado `grounded` (#57):
   tras un rollback el system vuelve a `mission-ready` en el manifest
   anterior, como un device real con Orchestrator; el resultado del update
