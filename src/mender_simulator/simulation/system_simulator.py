@@ -153,8 +153,9 @@ class SystemDeviceSimulator(DeviceSimulator):
 
         The server only ingests the orchestrator component attributes on
         full replaces; partial updates (PATCH) drop them by design. If the
-        replace fails (e.g. server-side errors), fall back to PATCH so the
-        device keeps reporting — only the System components view is lost.
+        replace still fails after the client's own retries on 429 (e.g.
+        server-side errors), fall back to PATCH so the device keeps
+        reporting — only the System components view is lost.
         """
         success = await self.inventory_client.replace_inventory(
             self.device.auth_token, inventory

@@ -32,7 +32,7 @@ Dos clases de dispositivo:
 python3 -m venv venv && source venv/bin/activate
 pip install -e .                 # instala runtime + herramientas de dev
 
-pytest                           # correr tests (203, todos deben pasar)
+pytest                           # correr tests (209, todos deben pasar)
 pytest --cov --cov-report=term-missing   # cobertura; gate: fail_under=55 (ver pyproject)
 black --check src/ tests/        # formato (gate de CI)
 flake8 src/ tests/               # lint (gate de CI)

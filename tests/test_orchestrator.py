@@ -307,6 +307,19 @@ class TestSystemDeviceSimulator:
         )
         return SystemDeviceSimulator(device, profile, config, db=None)
 
+    def test_next_poll_delay_has_jitter(self, simulator):
+        """La espera entre polls lleva ±10 % para que los devices aceptados
+        juntos no manden el PUT de inventario en lockstep (429 en hosted)."""
+        from mender_simulator.simulation.device_simulator import POLL_JITTER
+
+        interval = simulator.config.server.poll_interval
+        delays = {simulator._next_poll_delay() for _ in range(50)}
+        assert len(delays) > 1
+        assert all(
+            interval * (1 - POLL_JITTER) <= d <= interval * (1 + POLL_JITTER)
+            for d in delays
+        )
+
     def test_tier_is_system(self, simulator):
         assert simulator._tier == "system"
 
