@@ -66,6 +66,7 @@ mender-orchestrator-manifest.manifest_name=GW001/system-core-v2   # >= 1.0.0
 mender-orchestrator-manifest.<attr-custom>=R123/<valor>     # atributos extra por componente
 data-partition.mender-orchestrator-manifest.version=system-core-v2   # manifest instalado
 artifact_name=system-core-v2
+rootfs-image.version=gateway-v2     # Provides del system component (host); columna Current software
 update_modules=["directory","mender-orchestrator-manifest","rootfs-image","single-file"]
 ```
 

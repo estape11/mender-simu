@@ -145,6 +145,12 @@ class SystemDeviceSimulator(DeviceSimulator):
         if system_comp:
             installed = self.device.inventory_data.get("artifact_name", "")
             extras[ATTR_PREFIX + "manifest_name"] = [f"{system_comp}/{installed}"]
+            # The host's rootfs-image Provides is the system component's
+            # version (what a real device reports and what the UI shows as
+            # "Current software"); the manifest goes in artifact_name and
+            # INSTALLED_MANIFEST_ATTR. Taken from components_data so it
+            # follows updates and rollbacks.
+            extras["rootfs-image.version"] = components[system_comp].get("version", "")
 
         return extras
 

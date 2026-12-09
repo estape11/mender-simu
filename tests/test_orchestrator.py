@@ -347,6 +347,15 @@ class TestSystemDeviceSimulator:
             "GW-001/system-core-v1"
         ]
 
+    def test_inventory_extras_reports_system_component_rootfs_version(self, simulator):
+        """La UI muestra rootfs-image.version como Current software: para un
+        system es el rootfs del host, o sea la versión del system component."""
+        extras = simulator._inventory_extras()
+        assert extras["rootfs-image.version"] == "gateway-v1"
+        # the static inventory still does not carry it (no components there)
+        static = simulator.profile.generate_static_inventory("SYS-system_core-0")
+        assert "rootfs-image.version" not in static
+
     def test_inventory_extras_custom_component_attrs(self, simulator):
         simulator.device.components_data["GW-001"]["serial_number"] = "SN42"
 
@@ -510,6 +519,8 @@ class TestManifestDeploymentFlow:
         assert pushed["mender-orchestrator-manifest.manifest_name"] == [
             "GW-001/system-core-v2"
         ]
+        # Current software (UI) = rootfs of the host = system component version
+        assert pushed["rootfs-image.version"] == "gateway-v2"
 
     async def test_manifest_failure_rolls_back_components(self, monkeypatch):
         import mender_simulator.simulation.system_simulator as mod
@@ -529,6 +540,20 @@ class TestManifestDeploymentFlow:
         # failure logs name the culprit component
         messages = [log["message"] for log in simulator.deployments_client.logs]
         assert any("GW-001" in m and "gateway" in m for m in messages)
+
+    async def test_rollback_restores_system_component_rootfs_version(self, monkeypatch):
+        import mender_simulator.simulation.system_simulator as mod
+
+        simulator, deployment = self.make_simulator(success_rate=0.0)
+        # fail on the last component: the gateway (system component) was
+        # already updated and must be rolled back, rootfs-image.version with it
+        monkeypatch.setattr(mod.random, "choice", lambda seq: seq[-1])
+
+        await simulator._process_deployment(deployment)
+
+        assert simulator.deployments_client.statuses[-1] == "failure"
+        assert simulator.device.components_data["GW-001"]["version"] == "gateway-v1"
+        assert simulator._inventory_extras()["rootfs-image.version"] == "gateway-v1"
 
     async def test_failure_breaks_on_a_random_pending_component(self, monkeypatch):
         import mender_simulator.simulation.system_simulator as mod

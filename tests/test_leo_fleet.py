@@ -255,6 +255,10 @@ class TestLeoBusUpdate:
         components = simulator.device.components_data
         assert components["OBC-004"]["version"] == "buildroot-os-v2"
         assert components["RF-SBAND-004"]["version"] == "sband-fw-v2"
+        # Current software (UI) follows the OBC rootfs, not the manifest
+        assert (
+            simulator._inventory_extras()["rootfs-image.version"] == "buildroot-os-v2"
+        )
         updates = [m for m in caplog.messages if "updating component" in m]
         assert [m.split("updating component ")[1].split(" ")[0] for m in updates] == [
             "RF-SBAND-004",

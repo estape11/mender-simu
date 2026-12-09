@@ -113,6 +113,22 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
   `X-Men-Requestid`: sin `Retry-After` ni `RateLimit-*`, por eso el
   backoff es propio.
 
+- Los systems reportan `rootfs-image.version` (#63): la columna **Current
+  software** de la UI muestra solo ese atributo (sin fallback a
+  `artifact_name`) y el simulador lo eliminaba para el tier System, así que
+  en un tenant con solo systems la columna salía vacía. Ahora
+  `_inventory_extras` lo reporta con la versión del componente
+  `system_component` (el rootfs del host, como un device real: `ac-os-v2.3`
+  en los drones, `buildroot-os-v1` en la constelación), tomado de
+  `components_data` para que siga a updates y rollbacks; el manifest sigue
+  en `artifact_name` y `data-partition.mender-orchestrator-manifest.version`.
+  El inventario estático no lo lleva (no conoce los componentes). Pruebas:
+  `pytest tests/test_orchestrator.py -k "rootfs_version or updates_components"`,
+  `pytest tests/test_dd_fleet.py tests/test_leo_fleet.py`, suite completa.
+  Hallazgos: `BaseDevices.tsx` en mender-server define Current software
+  como `attributes['rootfs-image.version'] || '-'`; Current artifact (que sí
+  mostraba el manifest) es una columna opcional.
+
 - `success_rate` en el tier System se aplica **por deployment**, no por
   componente (#58): antes la probabilidad real de éxito era
   `success_rate ** N` (con 11 componentes, `0.5` daba 0,05 % y `0.9` un

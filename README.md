@@ -123,7 +123,7 @@ Los atributos de inventario son principalmente **estáticos** y representan el e
 | device_type | Tipo de dispositivo (de config.yaml) |
 | industry | Vertical industrial |
 | artifact_name | Nombre del artefacto (formato: `{device_type}-{version}`) |
-| rootfs-image.version | Versión del rootfs (igual que artifact_name) |
+| rootfs-image.version | Versión del rootfs (igual que artifact_name; en systems, la versión del system component) |
 | kernel_version | Versión del kernel |
 | firmware_version | Versión del firmware |
 | simulator_version | Versión del simulador |

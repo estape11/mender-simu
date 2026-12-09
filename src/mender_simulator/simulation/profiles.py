@@ -84,7 +84,7 @@ class IndustryProfile:
 
         # System tier (any industry, keyed on tier, not profile name):
         # the installed manifest name goes verbatim in artifact_name and
-        # rootfs-image.version does not apply
+        # rootfs-image.version comes from the system component at submit
         if self.config.tier == "system":
             self._enrich_system_static(base_inventory)
 
