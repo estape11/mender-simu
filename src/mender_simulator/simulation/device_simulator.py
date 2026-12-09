@@ -21,6 +21,11 @@ from ..utils.config import Config
 from .. import __version__
 from .profiles import IndustryProfile
 
+#: Relative jitter applied to every wait between polls (+/-10%), so that
+#: devices accepted together drift apart instead of hitting the server in
+#: lockstep (hosted answers 429 to concurrent inventory writes).
+POLL_JITTER = 0.1
+
 
 def _get_host_mac() -> str:
     """Return the MAC address of the host machine."""
@@ -110,7 +115,7 @@ class DeviceSimulator:
                 try:
                     await asyncio.wait_for(
                         self._force_poll_event.wait(),
-                        timeout=self.config.server.poll_interval,
+                        timeout=self._next_poll_delay(),
                     )
                     # Force poll was triggered
                     self._force_poll_event.clear()
@@ -194,6 +199,11 @@ class DeviceSimulator:
                     return True
 
         return False
+
+    def _next_poll_delay(self) -> float:
+        """Seconds until the next poll: ``poll_interval`` +/- ``POLL_JITTER``."""
+        interval = self.config.server.poll_interval
+        return interval * random.uniform(1 - POLL_JITTER, 1 + POLL_JITTER)
 
     async def _poll_cycle(self) -> None:
         """Execute one polling cycle."""

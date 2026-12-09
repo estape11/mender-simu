@@ -17,7 +17,8 @@ from mender_simulator.client.deployments import (
     DeploymentState,
 )
 from mender_simulator.client.exceptions import AuthenticationError
-from mender_simulator.client.inventory import InventoryClient
+from mender_simulator.client import inventory as inventory_mod
+from mender_simulator.client.inventory import InventoryClient, retry_delay
 from mender_simulator.client.preauth import PreauthClient
 from mender_simulator.utils.crypto import generate_rsa_keypair, verify_signature
 
@@ -50,9 +51,10 @@ class FakeResponse:
 class FakeSession:
     """Sesión falsa: registra llamadas y devuelve una respuesta fija (o lanza)."""
 
-    def __init__(self, response=None, exc=None):
+    def __init__(self, response=None, exc=None, responses=None):
         self.closed = False
         self.response = response
+        self.responses = list(responses or [])  # secuencia, una por llamada
         self.exc = exc
         self.calls = []
 
@@ -61,6 +63,8 @@ class FakeSession:
             self.calls.append(SimpleNamespace(method=method, url=url, kwargs=kwargs))
             if self.exc is not None:
                 raise self.exc
+            if self.responses:
+                return self.responses.pop(0)
             return self.response
 
         return _call
@@ -206,6 +210,57 @@ class TestInventoryClient:
         session = FakeSession(exc=aiohttp.ClientError("down"))
         client = InventoryClient("https://mender.io", session=session)
         assert await client.update_inventory("tok", {"a": 1}) is False
+
+    async def test_replace_inventory_retries_on_429(self, monkeypatch):
+        """Dos 429 seguidos y luego 200: reintenta sin cambiar de verbo."""
+        sleeps = []
+
+        async def fake_sleep(delay):
+            sleeps.append(delay)
+
+        monkeypatch.setattr(inventory_mod.asyncio, "sleep", fake_sleep)
+        session = FakeSession(
+            responses=[FakeResponse(429), FakeResponse(429), FakeResponse(200)]
+        )
+        client = InventoryClient("https://mender.io", session=session)
+        assert await client.replace_inventory("tok", {"a": 1}) is True
+        assert [c.method for c in session.calls] == ["put", "put", "put"]
+        # backoff exponencial con jitter ±50 %: 0.3 y 0.6 s de base
+        assert len(sleeps) == 2
+        assert 0.15 <= sleeps[0] <= 0.45
+        assert 0.30 <= sleeps[1] <= 0.90
+
+    async def test_replace_inventory_gives_up_after_retries(self, monkeypatch):
+        async def fake_sleep(delay):
+            pass
+
+        monkeypatch.setattr(inventory_mod.asyncio, "sleep", fake_sleep)
+        session = FakeSession(responses=[FakeResponse(429)] * 10)
+        client = InventoryClient("https://mender.io", session=session)
+        assert await client.replace_inventory("tok", {"a": 1}) is False
+        assert len(session.calls) == inventory_mod.RATE_LIMIT_RETRIES + 1
+
+    async def test_update_inventory_retries_on_429_too(self, monkeypatch):
+        async def fake_sleep(delay):
+            pass
+
+        monkeypatch.setattr(inventory_mod.asyncio, "sleep", fake_sleep)
+        session = FakeSession(responses=[FakeResponse(429), FakeResponse(200)])
+        client = InventoryClient("https://mender.io", session=session)
+        assert await client.update_inventory("tok", {"a": 1}) is True
+        assert [c.method for c in session.calls] == ["patch", "patch"]
+
+    def test_retry_delay_honours_retry_after(self):
+        assert retry_delay(0, {"Retry-After": "2"}) == 2.0
+        assert retry_delay(5, {"Retry-After": "0"}) == 0.0
+
+    def test_retry_delay_backoff_when_header_missing_or_date(self):
+        # hosted no manda Retry-After: backoff 0.3 * 2^n con jitter ±50 %
+        for attempt, lo, hi in ((0, 0.15, 0.45), (1, 0.30, 0.90), (2, 0.60, 1.80)):
+            for _ in range(20):
+                assert lo <= retry_delay(attempt, {}) <= hi
+        d = retry_delay(0, {"Retry-After": "Wed, 21 Oct 2015 07:28:00 GMT"})
+        assert 0.15 <= d <= 0.45
 
     async def test_get_inventory_parses_list_to_dict(self):
         payload = [{"name": "device_type", "value": "tcu"}, {"name": "x", "value": "1"}]

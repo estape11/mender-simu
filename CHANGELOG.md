@@ -95,6 +95,24 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
 
 ### Fixed
 
+- Reintento con backoff ante **HTTP 429** en el envío de inventario (#61):
+  `InventoryClient` reintenta el PUT (y el PATCH) hasta 3 veces con
+  backoff exponencial corto (0,3 / 0,6 / 1,2 s ±50 % de jitter), honrando
+  `Retry-After` si el server lo mandara, antes de devolver `False` y caer
+  al PATCH de respaldo; el 429 se loguea en WARNING con el intento, no en
+  ERROR. Además la espera entre polls lleva ±10 % de jitter
+  (`POLL_JITTER`) para que los devices aceptados juntos no queden en
+  lockstep. Pruebas:
+  `pytest tests/test_client.py -k "429 or retry_delay"`,
+  `pytest tests/test_orchestrator.py -k next_poll_delay`, suite completa
+  (209). Hallazgos: en hosted, 12 systems mandando el PUT a la vez
+  recibían 11 × 429 (6 → 5 en Drone Dominance); los mismos 12 PUT
+  secuenciales sin pausa pasan todos, así que el límite es de
+  **concurrencia** por tenant, no de tasa. La respuesta 429 trae body
+  vacío y solo `Date`, `Content-Length: 0`, `Connection` y
+  `X-Men-Requestid`: sin `Retry-After` ni `RateLimit-*`, por eso el
+  backoff es propio.
+
 - `success_rate` en el tier System se aplica **por deployment**, no por
   componente (#58): antes la probabilidad real de éxito era
   `success_rate ** N` (con 11 componentes, `0.5` daba 0,05 % y `0.9` un
