@@ -101,6 +101,7 @@ industries:
 | uas_lidar / uas_radar / uas_eo (`profile: uas_system`) | uas-lidar / uas-radar / uas-eo | mission computer + FC + 4 ESC + GNSS/INS + datalink + BMS + payload + cinético | mac, tail_number |
 | ugv_light / ugv_logistics (`profile: ugv_system`) | ugv-light / ugv-logistics | autonomy compute + stack + drive-by-wire + sensores + comms + C2 (+ lanzador) | mac, vehicle_id |
 | dd_deep_strike / dd_cqb (`profile: uas_system`) | dd-deep-strike / dd-cqb | autonomy compute + FC + 4 ESC + GNSS/INS + C2 link + video + ATR + BMS + payload-interface | mac, tail_number |
+| leo_satellite (`profile: aerospace_system`) | leo-bus-v2 | S-Band radio (uart) + EPS + ADCS + propulsión (can) + star tracker + payload X-Band SDR (spw) + OBC Buildroot (host, se actualiza último) | mac, spacecraft_id |
 
 **Notas:**
 - `device_type` es parte del inventory, no del identity

@@ -14,6 +14,7 @@
 #           atec (= the five ATEC demo profiles, see docs/demo-atec-plan.md)
 #           alpha-ds alpha-cqb
 #           dd (= the two Drone Dominance profiles, see docs/demo-drone-dominance.md)
+#           leo-bus-v2 (LEO constellation, see docs/orchestrator-simulation.md 5e)
 #
 # VERSIONS="v1 v2 v2.1" selects the manifest/component versions generated
 # (default "v1 v2"; Test-Fix-Test demos want a broken v2 and a fixed v2.1).
@@ -38,7 +39,7 @@ GEN=scripts/mender-orchestrator-manifest-gen
 MENDER_URL="${MENDER_URL:-https://hosted.mender.io}"
 VERSIONS="${VERSIONS:-v1 v2}"
 FIX_SCOPE="${FIX_SCOPE:-}"
-ALL_PROFILES="system-core grid-site ev-platform ev-charging-hub uas-lidar uas-radar uas-eo ugv-light ugv-logistics alpha-ds alpha-cqb"
+ALL_PROFILES="system-core grid-site ev-platform ev-charging-hub uas-lidar uas-radar uas-eo ugv-light ugv-logistics alpha-ds alpha-cqb leo-bus-v2"
 ATEC_PROFILES="uas-lidar uas-radar uas-eo ugv-light ugv-logistics"
 DD_PROFILES="alpha-ds alpha-cqb"
 
@@ -102,6 +103,13 @@ case "$PROFILE" in
     ugv-logistics)
         SYSTEM_TYPE="ugv-logistics"
         COMPONENTS="autonomy-compute:ec-os:10 autonomy-stack:autodrive:20 drive-by-wire:dbw-fw:30 lidar:ugv-lidar-fw:40 radar-4d:ugv-radar-fw:41 comms-module:vektor:50 mesh-radio:mesh-fw:51 c2-agent:terralink:60"
+        ;;
+    # Aerospace: LEO spacecraft bus. Radio and power first (never lose the
+    # link), attitude/propulsion next, payload, and the OBC (the host running
+    # the orchestrator, Buildroot) last.
+    leo-bus-v2)
+        SYSTEM_TYPE="leo-bus-v2"
+        COMPONENTS="sband-transceiver:sband-fw:10 eps-power-unit:eps-fw:20 adcs-controller:adcs-rtos:30 star-tracker:str-fw:31 propulsion-controller:prop-fw:32 xband-payload-sdr:sdr-fpga:40 obc-host:buildroot-os:50"
         ;;
     # Drone Dominance demo: one consumable FPV-class drone per mission area
     # (A = Deep Strike, B = CQB) from vendor "alpha"; manifest name carries

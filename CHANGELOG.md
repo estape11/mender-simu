@@ -30,6 +30,21 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
 
 ### Added
 
+- Constelación LEO como Systems (#60): perfil `aerospace_system`
+  (industria `leo_satellite`, `system_type: leo-bus-v2`, identidad
+  `spacecraft_id` `SAT-LEO-001`..) con siete subsistemas y sus buses de
+  aviónica: S-Band (uart), EPS / ADCS / propulsión (can), star tracker y
+  payload X-Band SDR (spw) y OBC en Buildroot como system component que se
+  actualiza **último** (orden radio → EPS → ADCS → … → OBC en
+  `create-orchestrator-material.sh leo-bus-v2`). Inventario para flota
+  heterogénea (`hw_revision`, `orbit_plane`, `gateway_node`, `os_build`,
+  `comms_mode: gateway-proxy`) y atributos non-realtime por subsistema;
+  `bandwidth_kbps: 64`. Nuevo hook `IndustryProfile.component_failure_reason`:
+  el log del deployment de un fallo nombra el subsistema y el bus
+  (`ADCS-004: checksum mismatch on CAN bus`); los demás perfiles no cambian.
+  Bloque deshabilitado en `config/config.yaml` y demo lista en
+  `config/config.leo-demo.yaml` (12 satélites, `SAT-LEO-004` falla el ADCS).
+
 - Demo Drone Dominance (#59): industrias `dd_deep_strike` / `dd_cqb`
   (Mission Area A Deep Strike / B CQB) sobre el perfil `uas_system`, con
   `id_token_prefix` para poner la mission area en el tail number

@@ -449,6 +449,17 @@ class SystemDeviceSimulator(DeviceSimulator):
                     ),
                 }
             )
+        reason = self.profile.component_failure_reason(
+            comp_id, self.device.components_data.get(comp_id, {})
+        )
+        if reason:
+            logs.append(
+                {
+                    "timestamp": now,
+                    "level": "error",
+                    "message": f"##### [{ctype}-interface] {reason}",
+                }
+            )
         logs.append(
             {
                 "timestamp": now,

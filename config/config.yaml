@@ -283,6 +283,62 @@ industries:
         initial_version: "pwr-fw-v1"
         attrs: { bus: "modbus-tcp" }
 
+  # Orchestrator use case: constelacion LEO. Cada satelite es un System
+  # (spacecraft_id), OBC en Buildroot como host del orchestrator, buses de
+  # avionica reales (uart / can / spw) y enlace S-Band de 64 kbps a traves
+  # de un gateway en estacion terrena. Flota heterogenea (hw_revision,
+  # orbit_plane) para grupos dinamicos. Demo lista: config/config.leo-demo.yaml.
+  leo_satellite:
+    enabled: false
+    profile: aerospace_system
+    preauth: true
+    count: 12
+    bandwidth_kbps: 64           # S-Band restringido / paso de estacion terrena
+    tier: "system"
+    system_type: "leo-bus-v2"
+    id_prefix: "SAT"
+    id_format: "SAT-{spacecraft_id}"
+    id_token_prefix: "SAT-LEO"   # SAT-LEO-001 ..
+    site_number_start: 1
+    os_build: "buildroot-2026.02"
+    hw_revisions: ["rev-b", "rev-c"]
+    orbit_planes: ["SSO-500km", "LEO-550km-INC45"]
+    gateway_nodes: ["GS-NORTH-01", "GS-SOUTH-02"]
+    transport_layer: "proprietary-rf-api"
+    inventory:
+      device_type: "obc-linux-buildroot"
+      artifact_name: "leo-bus-v2-v1"      # manifest instalado (nombre verbatim)
+      kernel_version: "6.6.0-obc"
+    components:                  # orden de update: radio -> EPS -> ADCS -> ... -> OBC
+      - component_type: "sband-transceiver"
+        id_format: "RF-SBAND-{site_id}"
+        initial_version: "sband-fw-v1"
+        attrs: { bus: "uart" }
+      - component_type: "eps-power-unit"
+        id_format: "EPS-{site_id}"
+        initial_version: "eps-fw-v1"
+        attrs: { bus: "can" }
+      - component_type: "adcs-controller"
+        id_format: "ADCS-{site_id}"
+        initial_version: "adcs-rtos-v1"
+        attrs: { bus: "can" }
+      - component_type: "star-tracker"
+        id_format: "STR-{site_id}"
+        initial_version: "str-fw-v1"
+        attrs: { bus: "spw" }
+      - component_type: "propulsion-controller"
+        id_format: "PROP-{site_id}"
+        initial_version: "prop-fw-v1"
+        attrs: { bus: "can" }
+      - component_type: "xband-payload-sdr"
+        id_format: "SDR-XBAND-{site_id}"
+        initial_version: "sdr-fpga-v1"
+        attrs: { bus: "spw" }
+      - component_type: "obc-host"
+        id_format: "OBC-{site_id}"
+        initial_version: "buildroot-os-v1"
+        system_component: true   # host del orchestrator (rootfs A/B), se actualiza ultimo
+
 # Demo ATEC (drones + UGV, perfiles uas_system / ugv_system, fault injection):
 # ver config/config.atec-demo.yaml y docs/demo-atec-plan.md.
 

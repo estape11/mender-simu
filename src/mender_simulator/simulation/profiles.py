@@ -1,7 +1,7 @@
 """Industry profiles for device identity and inventory generation."""
 
 import random
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 from datetime import datetime
 
 from .. import __version__
@@ -43,6 +43,7 @@ class IndustryProfile:
             "charging_hub": self._generate_charging_hub_identity,
             "uas_system": self._generate_uas_system_identity,
             "ugv_system": self._generate_ugv_system_identity,
+            "aerospace_system": self._generate_aerospace_identity,
         }
 
         generator = generators.get(self.profile_key, self._generate_generic_identity)
@@ -102,6 +103,7 @@ class IndustryProfile:
             "charging_hub": self._enrich_charging_hub_static,
             "uas_system": self._enrich_uas_system_static,
             "ugv_system": self._enrich_ugv_system_static,
+            "aerospace_system": self._enrich_aerospace_static,
         }
 
         enricher = enrichers.get(self.profile_key)
@@ -137,6 +139,7 @@ class IndustryProfile:
             "ev_vehicle": self._update_ev_vehicle_telemetry,
             "uas_system": self._update_uas_system_telemetry,
             "ugv_system": self._update_ugv_system_telemetry,
+            "aerospace_system": self._update_aerospace_telemetry,
         }
 
         updater = updaters.get(self.profile_key)
@@ -310,6 +313,18 @@ class IndustryProfile:
         return {
             "mac": self._generate_mac(),
             "vehicle_id": f"{prefix}-{self._site_token(index)}",
+        }
+
+    def _generate_aerospace_identity(self, index: int) -> Dict[str, str]:
+        """Spacecraft identity for System-tier satellites (LEO constellation).
+
+        `id_token_prefix` (default SAT-LEO) + site token -> SAT-LEO-001; the
+        site token (001) is what component ids are built from.
+        """
+        prefix = self.config.extra_config.get("id_token_prefix", "SAT-LEO")
+        return {
+            "mac": self._generate_mac(),
+            "spacecraft_id": f"{prefix}-{self._site_token(index)}",
         }
 
     def _generate_generic_identity(self, index: int) -> Dict[str, str]:
@@ -510,6 +525,35 @@ class IndustryProfile:
         inventory["odometer_km"] = random.randint(100, 20000)
         inventory["mission_status"] = "mission-ready"
 
+    def _enrich_aerospace_static(self, inventory: Dict[str, Any]) -> None:
+        """Static attributes for LEO spacecraft (System tier).
+
+        Models a heterogeneous constellation: hardware revision and orbit
+        plane (dynamic groups in the demo: update only the rev-b sats), the
+        ground gateway that proxies the spacecraft to the server, and the
+        constrained, signed-only update path of a Buildroot OBC.
+        """
+        extra = self.config.extra_config
+        inventory["os_build"] = extra.get("os_build", "buildroot-2026.02")
+        inventory["hw_revision"] = random.choice(
+            extra.get("hw_revisions", ["rev-b", "rev-c"])
+        )
+        inventory["orbit_plane"] = random.choice(
+            extra.get("orbit_planes", ["SSO-500km", "LEO-550km-INC45"])
+        )
+        inventory["gateway_node"] = random.choice(
+            extra.get("gateway_nodes", ["GS-NORTH-01", "GS-SOUTH-02"])
+        )
+        inventory["transport_layer"] = extra.get(
+            "transport_layer", "proprietary-rf-api"
+        )
+        inventory["comms_mode"] = "gateway-proxy"
+        inventory["update_scheme"] = "dual-rootfs-ab"
+        inventory["artifact_verification"] = "signed-only"
+        inventory["identity_key_storage"] = "secure-element"
+        inventory["orbit_passes_total"] = random.randint(500, 9000)
+        inventory["mission_status"] = "mission-ready"
+
     # Dynamic attribute updaters (called on each poll)
     # Note: Mender is NOT a real-time telemetry system. These are device
     # status attributes that change infrequently, not sensor readings.
@@ -625,6 +669,14 @@ class IndustryProfile:
         else:
             inventory["link_status"] = "nominal"
 
+    def _update_aerospace_telemetry(self, inventory: Dict[str, Any]) -> None:
+        """Spacecraft status between contact windows: passes and link class."""
+        inventory["orbit_passes_total"] = inventory.get(
+            "orbit_passes_total", 0
+        ) + random.randint(0, 2)
+        inventory["link_status"] = "degraded" if random.random() < 0.1 else "nominal"
+        inventory["last_contact_gs"] = inventory.get("gateway_node", "GS-NORTH-01")
+
     # System tier: components
 
     def generate_components(self, index: int) -> Dict[str, Dict[str, Any]]:
@@ -674,10 +726,25 @@ class IndustryProfile:
             "charging_hub": self._update_charging_hub_components,
             "uas_system": self._update_uas_system_components,
             "ugv_system": self._update_ugv_system_components,
+            "aerospace_system": self._update_aerospace_components,
         }
         updater = updaters.get(self.profile_key)
         if updater:
             updater(components_data)
+
+    def component_failure_reason(
+        self, component_id: str, component: Dict[str, Any]
+    ) -> Optional[str]:
+        """Extra detail for the orchestrator log when a component does not
+        commit; None keeps the generic log lines.
+
+        Avionics profiles name the subsystem and its bus, as a real interface
+        script would (e.g. "ADCS-004: checksum mismatch on CAN bus").
+        """
+        if self.profile_key != "aerospace_system":
+            return None
+        bus = str(component.get("bus", "data")).upper()
+        return f"{component_id}: checksum mismatch on {bus} bus"
 
     def _update_grid_site_components(
         self, components_data: Dict[str, Dict[str, Any]]
@@ -776,6 +843,47 @@ class IndustryProfile:
                 elif random.random() < 0.02:
                     comp["calibration_status"] = random.choice(
                         ["ok", "ok", "needs-calibration"]
+                    )
+
+    def _update_aerospace_components(
+        self, components_data: Dict[str, Dict[str, Any]]
+    ) -> None:
+        """Per-subsystem status for spacecraft: power budget, pointing mode,
+        propellant, sensor calibration and radio link quality."""
+        for comp_id, comp in components_data.items():
+            self._ensure_serial(comp_id, comp)
+            ctype = comp.get("component_type", "")
+            if ctype == "eps-power-unit":
+                if "battery_soc_pct" not in comp:
+                    comp["battery_soc_pct"] = random.randint(70, 100)
+                elif random.random() < 0.3:
+                    soc = comp["battery_soc_pct"] + random.randint(-5, 5)
+                    comp["battery_soc_pct"] = max(40, min(100, soc))
+            elif ctype == "adcs-controller":
+                if "pointing_mode" not in comp:
+                    comp["pointing_mode"] = "nadir"
+                elif random.random() < 0.02:
+                    comp["pointing_mode"] = random.choice(
+                        ["nadir", "nadir", "sun-safe"]
+                    )
+            elif ctype == "propulsion-controller":
+                if "propellant_pct" not in comp:
+                    comp["propellant_pct"] = random.randint(60, 100)
+                elif random.random() < 0.05:
+                    comp["propellant_pct"] = max(0, comp["propellant_pct"] - 1)
+            elif ctype in ("star-tracker", "xband-payload-sdr"):
+                if "calibration_status" not in comp:
+                    comp["calibration_status"] = "ok"
+                elif random.random() < 0.02:
+                    comp["calibration_status"] = random.choice(
+                        ["ok", "ok", "needs-calibration"]
+                    )
+            elif ctype == "sband-transceiver":
+                if "link_quality" not in comp:
+                    comp["link_quality"] = "nominal"
+                elif random.random() < 0.1:
+                    comp["link_quality"] = random.choice(
+                        ["nominal", "nominal", "degraded"]
                     )
 
     @staticmethod
