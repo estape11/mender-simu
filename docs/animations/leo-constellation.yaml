@@ -1,0 +1,42 @@
+# Scenario for `mender-simulator animate`: LEO constellation (config/config.leo-demo.yaml).
+# Everything about the fleet (ids, components, versions, update order, fault
+# injection) comes from the simulator config and the material script; this file
+# only adds the narrative: titles, icon, which attribute makes the rollout group,
+# and optional caption overrides. Regenerate with:
+#   mender-simulator animate -c config/config.leo-demo.yaml \
+#     -s docs/animations/leo-constellation.yaml -o docs/animations/leo-constellation.html
+title: "One Constellation, One Manifest: Orchestrated Updates in Low Earth Orbit"
+subtitle: "12 satellites · OBC on Buildroot plus six subsystems on three buses · 64 kbps through the ground station"
+brand_sub: "LEO constellation · Orchestrator"
+industry: leo_satellite
+icon: satellite
+device_label: satellite
+device_label_plural: satellites
+canary: SAT-LEO-001
+release:
+  from: v1
+  to: v2
+  changed: all           # every subsystem gets new firmware in leo-bus-v2-v2
+group:
+  attribute: hw_revision # dynamic group of the rollout: rev-b buses only
+  value: rev-b
+  label: "hw_revision = rev-b"
+card_attributes: [hw_revision, orbit_plane]
+host_lines:
+  - "On-board computer · Buildroot 2026.02"
+  - "OBC · runs mender-client + Orchestrator"
+  - "rootfs A/B · gateway proxy via ground station"
+component_subs:
+  sband-transceiver: "UART · telemetry & command radio"
+  eps-power-unit: "CAN · electrical power subsystem"
+  adcs-controller: "CAN · attitude determination & control"
+  star-tracker: "SpaceWire · attitude sensor"
+  propulsion-controller: "CAN · electric propulsion"
+  xband-payload-sdr: "SpaceWire · payload downlink (FPGA)"
+facts:
+  - "12 satellites · 2 orbital planes"
+  - "contact windows of minutes · 64 kbps"
+  - "no hands on the hardware, ever"
+  - "the OBC updates last, rootfs A/B"
+record:
+  stamp: "mission log"

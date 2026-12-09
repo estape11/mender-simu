@@ -1,0 +1,41 @@
+# Scenario for `mender-simulator animate`: Drone Dominance, Deep Strike lot
+# (config/config.dd-demo.yaml, industry dd_deep_strike). The hand-made
+# docs/demo-drone-dominance-animation.html tells the program-level story (lots,
+# vendors, the Gauntlet); this generated one is the fleet-level view of the same
+# config, useful to check the generator against a second profile.
+#   mender-simulator animate -c config/config.dd-demo.yaml \
+#     -s docs/animations/drone-dominance.yaml -o docs/animations/drone-dominance.html
+title: "Known Baselines and Fast Fixes: a Deep Strike Lot on Mender"
+subtitle: "Six consumable drones from one lot · nine firmware-bearing parts managed as one System"
+brand_sub: "Drone Dominance · Deep Strike"
+industry: dd_deep_strike
+icon: tiltrotor
+device_label: drone
+device_label_plural: drones
+canary: A-0417
+release:
+  from: v2.3
+  to: v2.4
+  changed: [gnss-ins, c2-link]   # the fix only touches navigation and the C2 link
+group:
+  attribute: vendor
+  value: alpha
+  label: "vendor = alpha · mission_area = A"
+card_attributes: [vendor, lot]
+host_lines:
+  - "Autonomy compute · SBC"
+  - "AC · runs mender-client + Orchestrator"
+  - "rootfs A/B · armory, crate or GCS link"
+component_subs:
+  flight-controller: "UART · ArduPilot-class"
+  esc: "DShot · motor controllers ×4"
+  gnss-ins: "UART · GNSS-denied navigation"
+  c2-link: "UART · frequency-hopping radio"
+  video-link: "MIPI · digital video TX"
+  target-recognition: "IPC · ATR model"
+  battery-mgmt: "SMBus"
+  payload-interface: "CAN · safe-and-arm"
+facts:
+  - "lot 07 · vendor Alpha · Mission Area A"
+  - "fix in 48 h: new hop-set + GNSS-denied nav"
+  - "two components change, seven are skipped"

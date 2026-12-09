@@ -30,6 +30,28 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
 
 ### Added
 
+- Generador de animaciones `mender-simulator animate` (#65): produce la
+  animación de demo (HTML autocontenido, 5 capítulos: flota → anatomía →
+  un manifest → rollout por grupo → registro) a partir de la **misma config
+  del simulador** más un YAML corto de escenario (`docs/animations/*.yaml`):
+  ids y componentes salen de `IndustryProfile`, el `order` del material
+  script, el fallo de `fault_injection` con las mismas líneas de log que
+  sube el simulador (incluida `component_failure_reason`). Motor compartido
+  (`engine.js`: tema, iconos tiltrotor / satélite / genérico, player) e
+  historia genérica (`story.js`) extraídos de las animaciones hechas a
+  mano. Primeras animaciones generadas: constelación LEO
+  (`docs/animations/leo-constellation.html`) y Drone Dominance Deep Strike
+  (`drone-dominance.html`). Comprobación visual con Playwright en
+  `scripts/animation-check.js`; guía en `docs/animation-generator.md`.
+  Pruebas: `pytest tests/test_animate.py` (15), suite completa (226);
+  `node scripts/animation-check.js docs/animations/<x>.html /tmp/shots`
+  (0 solapes, 0 errores en las dos). Hallazgos: el grupo dinámico se forma
+  con un atributo que el simulador asigna al azar (`hw_revisions`), así que
+  el generador lo reparte de forma determinista y fuerza al canary y al
+  device del fallo dentro del grupo; los tiempos de los capítulos dependen
+  del número de componentes que cambian (LEO 80 s, DD 65 s), y un test
+  falla si los HTML commiteados no se regeneran con el código actual.
+
 - Constelación LEO como Systems (#60): perfil `aerospace_system`
   (industria `leo_satellite`, `system_type: leo-bus-v2`, identidad
   `spacecraft_id` `SAT-LEO-001`..) con siete subsistemas y sus buses de

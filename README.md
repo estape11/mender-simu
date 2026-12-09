@@ -335,6 +335,19 @@ los demás se saltean.
 Protocolo completo, hallazgos verificados contra el servidor y guía de
 diseño: [`docs/orchestrator-simulation.md`](docs/orchestrator-simulation.md).
 
+### Animaciones de demo
+
+`mender-simulator animate` genera la animación de una demo (HTML, 5 capítulos)
+a partir de la misma config del simulador más un YAML de escenario:
+
+```bash
+mender-simulator animate -c config/config.leo-demo.yaml \
+  -s docs/animations/leo-constellation.yaml -o docs/animations/leo-constellation.html
+```
+
+Escenarios y animaciones en `docs/animations/`; guía en
+[`docs/animation-generator.md`](docs/animation-generator.md).
+
 ## Cleanup / Decomisionar Dispositivos
 
 Script para listar y eliminar dispositivos de Mender.

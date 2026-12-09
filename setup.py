@@ -48,5 +48,6 @@ setup(
     include_package_data=True,
     package_data={
         "": ["config/*.yaml"],
+        "mender_simulator.animate": ["*.js", "*.html"],
     },
 )
