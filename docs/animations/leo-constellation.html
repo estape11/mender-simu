@@ -455,11 +455,11 @@ function buildStory(SC) {
   function hostBox(parent, cx, cy, lines) {
     const g = el('g', { transform: `translate(${cx},${cy})` }, parent);
     const box = el('rect', { x: -175, y: -78, width: 350, height: 156, rx: 14, fill: C.navy, filter: 'url(#shadow)' }, g);
-    const l0 = el('text', { x: -153, y: -40, 'font-size': 23, 'font-weight': 700, fill: C.white }, g, lines[0]); fit(l0, 310, 23, 13);
+    const l0 = el('text', { x: -153, y: -40, 'font-size': 23, 'font-weight': 700, fill: C.white }, g, lines[0]); fit(l0, 220, 23, 13);
     const l1 = el('text', { x: -153, y: -13, 'font-size': 16, fill: C.tint2 }, g, lines[1] || ''); fit(l1, 310, 16, 10);
     const l2 = el('text', { x: -153, y: 10, 'font-size': 16, fill: C.tint2 }, g, lines[2] || ''); fit(l2, 310, 16, 10);
     const p = pill(g, -90, 50, 160, 32, 18);
-    const ob = el('g', { transform: 'translate(133,56)' }, g);
+    const ob = el('g', { transform: 'translate(125,-46)' }, g);  // top right, clear of the status note
     el('rect', { x: -42, y: -14, width: 84, height: 28, rx: 14, fill: C.amber }, ob);
     el('text', { x: 0, y: 6, 'font-size': 16, 'font-weight': 700, fill: C.warnText, 'text-anchor': 'middle' }, ob, 'order ' + host.order);
     const ck = check(g, 22, 50, 15), xk = cross(g, 22, 50, 15);

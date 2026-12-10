@@ -8,6 +8,24 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
 
 ## [Unreleased]
 
+### Fixed
+
+- Animaciones generadas: la etiqueta `order N` de la tarjeta del host
+  tapaba el estado `updated` al final del capítulo 3; ahora va arriba a
+  la derecha, como en las tarjetas de componentes (#69). Se agrega
+  `scripts/animation-video.js` (Playwright + ffmpeg) para exportar una
+  animación a MP4, documentado en `docs/animation-generator.md`; HTML de
+  LEO y Drone Dominance regenerados.
+  Pruebas: `pytest` (226 passed), `black --check src/ tests/`,
+  `flake8 src/ tests/`, `shellcheck scripts/*.sh`,
+  `node scripts/animation-check.js` sobre los dos HTML (0 solapes, 0
+  errores) y frame de LEO en t=45 s revisado a ojo;
+  `node scripts/animation-video.js docs/animations/leo-constellation.html
+  ~/Downloads/leo-constellation.mp4` → 80 s, 1920×1080, 30 fps.
+  Hallazgos: el chequeo de 3 frames por capítulo no ve estados que solo
+  existen al final de una animación de tarjeta; el frame del video lo
+  destapó.
+
 ### Changed
 
 - Demo LEO: el OBC (`obc-host`, system component) reporta `os-v1` /
