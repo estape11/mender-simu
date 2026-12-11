@@ -363,7 +363,8 @@ industries:
     home_stations: ["NAS North Island", "NAS Norfolk"]
     avionics_blocks: ["blk-10", "blk-20"]
     inventory:
-      device_type: "cmv-22b-mission-computer"
+      device_type: "cmv-22b"            # = system_type: la UI filtra releases por device_type
+      host_hardware: "cmv-22b-mission-computer"
       artifact_name: "cmv22-v26.1"
       kernel_version: "6.6.0-rt"
     components:
@@ -409,7 +410,8 @@ industries:
     home_stations: ["NAS North Island", "NAS Jacksonville"]
     avionics_blocks: ["blk-10", "blk-20"]
     inventory:
-      device_type: "mh-60r-mission-processor"
+      device_type: "mh-60r"            # = system_type: la UI filtra releases por device_type
+      host_hardware: "mh-60r-mission-processor"
       artifact_name: "mh60r-v26.1"
       kernel_version: "6.6.0-rt"
     components:
@@ -459,7 +461,8 @@ industries:
     home_stations: ["NAS Patuxent River", "NAS Point Mugu"]
     avionics_blocks: ["blk-10", "blk-20"]
     inventory:
-      device_type: "mq-25a-vehicle-management-computer"
+      device_type: "mq-25a"            # = system_type: la UI filtra releases por device_type
+      host_hardware: "mq-25a-vehicle-management-computer"
       artifact_name: "mq25-v26.1"
       kernel_version: "6.6.0-rt"
     components:

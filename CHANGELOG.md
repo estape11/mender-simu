@@ -33,7 +33,10 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
   `shellcheck scripts/*.sh`, `VERSIONS="v26.1 v26.2"
   ./scripts/create-orchestrator-material.sh navair <dir>` (6 manifests,
   42 archivos).
-  Hallazgos: tres plataformas que comparten un tipo de componente
+  Hallazgos: el `device_type` de inventario de un system tiene que ser el
+  `system_type`: la UI filtra las releases compatibles por `device_type`
+  y con un nombre de hardware la lista de un CMV-22B salía vacía (el
+  hardware va en `host_hardware`). Tres plataformas que comparten un tipo de componente
   (`datalink-terminal`) generan el mismo artifact tres veces; la subida
   responde 409 en la segunda y tercera y el script lo tolera, pero el
   manifest de cada plataforma apunta al mismo `dlt-fw-vN`, que es lo que
