@@ -23,6 +23,8 @@ Animaciones generadas y sus escenarios, en `docs/animations/`:
 | `leo-constellation.yaml` | `config/config.leo-demo.yaml` | 12 satélites, grupo `hw_revision = rev-b`, `SAT-LEO-004` falla el ADCS en el bus CAN, rollback, redeploy |
 | `drone-dominance.yaml` | `config/config.dd-demo.yaml` | lote Deep Strike, fix parcial v2.4 (solo `gnss-ins` y `c2-link`), `A-0421` no commitea el C2 link |
 | `navair-cmv22.yaml` | `config/config.navair-demo.yaml` | 8 CMV-22B, grupo `squadron = VRM-30`, BuNo `169804` falla la cockpit display unit (BIT en el bus 1553), rollback, redeploy |
+| `navair-mh60r.yaml` | `config/config.navair-demo.yaml` | 10 MH-60R (icono `helicopter`), grupo `squadron = HSM-71`, `168604` falla el ESM receiver |
+| `navair-mq25.yaml` | `config/config.navair-demo.yaml` | 6 MQ-25A (icono `uas`), grupo `squadron = VUQ-1`, `170402` falla el aerial refueling store controller |
 
 La animación hecha a mano de Drone Dominance
 (`docs/demo-drone-dominance-animation.html`) cuenta la historia del programa
@@ -64,7 +66,7 @@ title: "..."                     # cabecera
 subtitle: "..."
 brand_sub: "LEO constellation · Orchestrator"
 industry: leo_satellite          # clave en config.industries (opcional si solo hay un system habilitado)
-icon: satellite                  # tiltrotor | satellite | generic
+icon: satellite                  # tiltrotor | satellite | helicopter | uas | generic
 device_label: satellite          # sustantivo en los textos
 device_label_plural: satellites
 canary: SAT-LEO-001              # device del capítulo 3 (default: el primero)
@@ -100,7 +102,8 @@ cuente igual que en el tenant.
   `parse_material_orders` para el `order` de cada tipo
   (`create-orchestrator-material.sh`), y `component_failure_reason` para el
   log. `render_html(scene)` rellena `template.html`.
-- `engine.js` — tema Mender, helpers SVG, stage, iconos, widgets, schedule
+- `engine.js` — tema Mender, helpers SVG, stage, iconos (tiltrotor, satélite,
+  helicóptero, UAS embarcado, genérico), widgets, schedule
   y player (extraído de las animaciones hechas a mano).
 - `story.js` — `buildStory(SCENE)`: los cinco capítulos genéricos.
 - `cli.py` — `mender-simulator animate` (`main.py` delega cuando el primer

@@ -1,0 +1,52 @@
+# Scenario for `mender-simulator animate`: NAVAIR demo, mh60r squadron
+# (config/config.navair-demo.yaml, industry mh60r). The fleet, the LRUs, the update
+# order and the fault come from the config and the material script; this file only
+# adds the narrative. Regenerate with:
+#   mender-simulator animate -c config/config.navair-demo.yaml \
+#     -s docs/animations/navair-mh60r.yaml -o docs/animations/navair-mh60r.html
+title: "One Helicopter, One Manifest: Orchestrated Mission-System Updates for a Fielded Fleet"
+subtitle: "10 MH-60R · mission processor plus six LRUs on MIL-STD-1553 and Ethernet · OFP release 26.2"
+brand_sub: "NAVAIR · fielded aircraft · Orchestrator"
+industry: mh60r
+icon: helicopter
+device_label: aircraft
+device_label_plural: aircraft
+canary: "168601"
+release:
+  from: v26.1
+  to: v26.2
+  changed: all           # the OFP release touches every LRU
+group:
+  attribute: squadron    # rollout one squadron at a time
+  value: HSM-71
+  label: "squadron = HSM-71"
+card_attributes: [squadron, avionics_block]
+fault:                   # this platform's fault (the config's fault_injection names it too)
+  device: "168604"
+  component_type: esm-receiver
+host_lines:
+  - "Mission processor · rootfs A/B"
+  - "MP · runs mender-client + Orchestrator"
+  - "flight-line or hangar LAN · signed artifacts only"
+component_subs:
+  datalink-terminal: "Ethernet · maintenance & tactical datalink"
+  radar-processor: "Ethernet · multi-mode radar"
+  acoustic-processor: "Ethernet · dipping sonar & sonobuoys"
+  esm-receiver: "MIL-STD-1553 · electronic support measures"
+  eo-ir-turret: "MIL-STD-1553 · FLIR turret"
+  cockpit-display-unit: "MIL-STD-1553 · cockpit displays"
+facts:
+  - "10 aircraft · 3 squadrons · 2 avionics blocks"
+  - "one OFP release = one manifest per platform"
+  - "datalink first, mission processor last"
+  - "no partial loads: commit or roll back"
+record:
+  stamp: "maintenance record"
+  created: "by the fleet readiness center"
+  artifact: "mh60r-v26.2"
+chapter_labels:
+  c1: "1 · The fleet"
+  c2: "2 · Anatomy of an aircraft"
+  c3: "3 · One aircraft, one manifest"
+  c4: "4 · Rollout by squadron"
+  c5: "5 · The record"

@@ -10,17 +10,20 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
 
 ### Added
 
-- Animación generada de la demo NAVAIR (#71): escenario
+- Animaciones generadas de la demo NAVAIR (#71), una por plataforma:
   `docs/animations/navair-cmv22.yaml` (8 CMV-22B, icono tiltrotor, grupo
-  `squadron = VRM-30`, fallo de `CDU-804` con BIT en el bus 1553) →
-  `docs/animations/navair-cmv22.html` (76 s). Fixes del motor que salieron
+  `squadron = VRM-30`, fallo de `CDU-804` con BIT en el bus 1553, 76 s),
+  `navair-mh60r.yaml` (10 MH-60R, icono nuevo `helicopter`, grupo
+  `HSM-71`, `ESM-604`, 80 s) y `navair-mq25.yaml` (6 MQ-25A, icono nuevo
+  `uas`, grupo `VUQ-1`, `ARS-402`, 76 s). `fault_injection` del config de
+  la demo con los tres fallos (uno por plataforma). Fixes del motor que salieron
   con este perfil: las dos últimas líneas del log del registro se recortan
   para no pisar el sello (`maintenance record` es más largo que
   `mission log`) y la línea de estado de las tarjetas de flota dice
   `N components · baseline on record` (el nombre del host la hacía chocar
   con el icono); LEO y Drone Dominance regenerados.
-  Pruebas: `pytest` (241 passed), `black --check src/ tests/`,
-  `flake8 src/ tests/`, `node scripts/animation-check.js` sobre los tres
+  Pruebas: `pytest` (242 passed), `black --check src/ tests/`,
+  `flake8 src/ tests/`, `node scripts/animation-check.js` sobre los cinco
   HTML (0 solapes, 0 errores), frames de los capítulos 1, 3 y 5 revisados
   a ojo.
   Hallazgos: el generador funciona con un tercer perfil sin tocar

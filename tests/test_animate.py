@@ -29,6 +29,11 @@ DD_CONFIG = str(ROOT / "config" / "config.dd-demo.yaml")
 DD_SCENARIO = str(ROOT / "docs" / "animations" / "drone-dominance.yaml")
 NAVAIR_CONFIG = str(ROOT / "config" / "config.navair-demo.yaml")
 NAVAIR_SCENARIO = str(ROOT / "docs" / "animations" / "navair-cmv22.yaml")
+NAVAIR_SCENARIOS = {
+    "navair-cmv22.html": NAVAIR_SCENARIO,
+    "navair-mh60r.html": str(ROOT / "docs" / "animations" / "navair-mh60r.yaml"),
+    "navair-mq25.html": str(ROOT / "docs" / "animations" / "navair-mq25.yaml"),
+}
 
 
 @pytest.fixture(scope="module")
@@ -153,6 +158,26 @@ class TestNavairScene:
             "datalink-terminal",
         ]
 
+    def test_other_platforms_use_their_own_fault_and_icon(self):
+        config = load_config(NAVAIR_CONFIG)
+        mh = build_scene(
+            config, load_scenario(NAVAIR_SCENARIOS["navair-mh60r.html"]), MATERIAL
+        )
+        assert mh["icon"] == "helicopter" and mh["industry"]["system_type"] == "mh-60r"
+        assert mh["fault"]["component_id"] == "ESM-604"
+        assert mh["fault"]["rollback"] == [
+            "acoustic-processor",
+            "radar-processor",
+            "datalink-terminal",
+        ]
+        mq = build_scene(
+            config, load_scenario(NAVAIR_SCENARIOS["navair-mq25.html"]), MATERIAL
+        )
+        assert mq["icon"] == "uas" and mq["fault"]["component_id"] == "ARS-402"
+        assert mq["fault"]["rollback"][0] == "nav-gps-ins"
+        html = render_html(mh)
+        assert "function helicopter(" in html and "function uas(" in html
+
 
 class TestValidation:
     def test_unknown_canary_is_rejected(self):
@@ -204,7 +229,7 @@ class TestRenderAndCli:
         for cfg, scn, out in (
             (LEO_CONFIG, LEO_SCENARIO, "leo-constellation.html"),
             (DD_CONFIG, DD_SCENARIO, "drone-dominance.html"),
-            (NAVAIR_CONFIG, NAVAIR_SCENARIO, "navair-cmv22.html"),
+            *[(NAVAIR_CONFIG, s, h) for h, s in NAVAIR_SCENARIOS.items()],
         ):
             scene = build_scene(load_config(cfg), load_scenario(scn), MATERIAL)
             expected = render_html(scene)
@@ -214,7 +239,7 @@ class TestRenderAndCli:
             ), f"{out} is stale: run mender-simulator animate"
 
     def test_scenario_yaml_documents_its_command(self):
-        for scn in (LEO_SCENARIO, DD_SCENARIO, NAVAIR_SCENARIO):
+        for scn in (LEO_SCENARIO, DD_SCENARIO, *NAVAIR_SCENARIOS.values()):
             text = Path(scn).read_text()
             assert "mender-simulator animate" in text
             assert isinstance(yaml.safe_load(text), dict)
