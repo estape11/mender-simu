@@ -40,6 +40,17 @@ simulator:
       component_type: "cockpit-display-unit"
       artifact_name: "cmv22-v26.2"
       times: 1
+    # MH-60R 168604: el ESM no pasa el BIT con mh60r-v26.2 (rollback de
+    # acoustic, radar y datalink); MQ-25A 170402: el aerial refueling store
+    # con mq25-v26.2 (rollback de nav, FCC, SATCOM y datalink).
+    - device_id: "168604"
+      component_type: "esm-receiver"
+      artifact_name: "mh60r-v26.2"
+      times: 1
+    - device_id: "170402"
+      component_type: "refueling-store-controller"
+      artifact_name: "mq25-v26.2"
+      times: 1
 
 industries:
   automotive:      { enabled: false }

@@ -1,0 +1,51 @@
+# Scenario for `mender-simulator animate`: NAVAIR demo, mq25 squadron
+# (config/config.navair-demo.yaml, industry mq25). The fleet, the LRUs, the update
+# order and the fault come from the config and the material script; this file only
+# adds the narrative. Regenerate with:
+#   mender-simulator animate -c config/config.navair-demo.yaml \
+#     -s docs/animations/navair-mq25.yaml -o docs/animations/navair-mq25.html
+title: "One Unmanned Tanker, One Manifest: Orchestrated Updates for a Carrier UAS"
+subtitle: "6 MQ-25A · vehicle management computer plus five LRUs on MIL-STD-1553, ARINC-429 and Ethernet · OFP release 26.2"
+brand_sub: "NAVAIR · fielded aircraft · Orchestrator"
+industry: mq25
+icon: uas
+device_label: aircraft
+device_label_plural: aircraft
+canary: "170401"
+release:
+  from: v26.1
+  to: v26.2
+  changed: all           # the OFP release touches every LRU
+group:
+  attribute: squadron    # rollout one squadron at a time
+  value: VUQ-1
+  label: "squadron = VUQ-1"
+card_attributes: [squadron, avionics_block]
+fault:                   # this platform's fault (the config's fault_injection names it too)
+  device: "170402"
+  component_type: refueling-store-controller
+host_lines:
+  - "Vehicle management computer · rootfs A/B"
+  - "VMC · runs mender-client + Orchestrator"
+  - "hangar LAN · signed artifacts only"
+component_subs:
+  datalink-terminal: "Ethernet · line-of-sight datalink"
+  satcom-terminal: "Ethernet · beyond-line-of-sight SATCOM"
+  flight-control-computer: "MIL-STD-1553 · flight control computer"
+  nav-gps-ins: "ARINC-429 · GPS / INS navigation"
+  refueling-store-controller: "MIL-STD-1553 · aerial refueling store"
+facts:
+  - "6 aircraft · 2 squadrons · 2 avionics blocks"
+  - "one OFP release = one manifest per platform"
+  - "datalinks first, vehicle computer last"
+  - "no partial loads: commit or roll back"
+record:
+  stamp: "maintenance record"
+  created: "by the fleet readiness center"
+  artifact: "mq25-v26.2"
+chapter_labels:
+  c1: "1 · The fleet"
+  c2: "2 · Anatomy of an aircraft"
+  c3: "3 · One aircraft, one manifest"
+  c4: "4 · Rollout by squadron"
+  c5: "5 · The record"
