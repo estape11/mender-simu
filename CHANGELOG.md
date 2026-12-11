@@ -16,7 +16,9 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
   `navair-mh60r.yaml` (10 MH-60R, icono nuevo `helicopter`, grupo
   `HSM-71`, `ESM-604`, 80 s) y `navair-mq25.yaml` (6 MQ-25A, icono nuevo
   `uas`, grupo `VUQ-1`, `ARS-402`, 76 s). `fault_injection` del config de
-  la demo con los tres fallos (uno por plataforma). Fixes del motor que salieron
+  la demo con los tres fallos (uno por plataforma). Guiones de narración de
+  las tres, con traducción y glosario de la jerga de aviación naval:
+  `docs/animations/navair-scripts.md`. Fixes del motor que salieron
   con este perfil: las dos últimas líneas del log del registro se recortan
   para no pisar el sello (`maintenance record` es más largo que
   `mission log`) y la línea de estado de las tarjetas de flota dice
