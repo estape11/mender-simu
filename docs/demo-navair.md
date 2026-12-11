@@ -108,6 +108,12 @@ Grupos dinámicos (`POST /api/management/v2/inventory/filters`):
 
 ## 5. Gotchas
 
+- **`device_type` de los systems = `system_type`** (`cmv-22b`, `mh-60r`,
+  `mq-25a`). La UI filtra las releases compatibles por el `device_type`
+  de inventario de los devices del grupo; los manifests son compatibles
+  con el system type, así que con un `device_type` "de hardware" la lista
+  de releases de un CMV-22B sale vacía. El nombre del hardware va en
+  `host_hardware`.
 - `squadron`, `home_station`, `avionics_block`, `site`, `lab` y `program`
   se asignan **al azar** al crear la flota. Antes de la demo, comprobar en
   qué escuadrón cayó 169804 y usar ese grupo para el rollout (o cambiar
