@@ -1,0 +1,48 @@
+# Scenario for `mender-simulator animate`: NAVAIR demo, CMV-22B squadron
+# (config/config.navair-demo.yaml, industry cmv22). The fleet, the LRUs, the
+# update order and the fault come from the config and the material script; this
+# file only adds the narrative. Regenerate with:
+#   mender-simulator animate -c config/config.navair-demo.yaml \
+#     -s docs/animations/navair-cmv22.yaml -o docs/animations/navair-cmv22.html
+title: "One Aircraft, One Manifest: Orchestrated Avionics Updates for a Fielded Fleet"
+subtitle: "8 CMV-22B · mission computer plus five LRUs on MIL-STD-1553, ARINC-429 and Ethernet · OFP release 26.2"
+brand_sub: "NAVAIR · fielded aircraft · Orchestrator"
+industry: cmv22
+icon: tiltrotor
+device_label: aircraft
+device_label_plural: aircraft
+canary: "169801"
+release:
+  from: v26.1
+  to: v26.2
+  changed: all           # the OFP release touches every LRU
+group:
+  attribute: squadron    # rollout one squadron at a time
+  value: VRM-30
+  label: "squadron = VRM-30"
+card_attributes: [squadron, avionics_block]
+host_lines:
+  - "Mission computer · rootfs A/B"
+  - "MC · runs mender-client + Orchestrator"
+  - "flight-line or hangar LAN · signed artifacts only"
+component_subs:
+  datalink-terminal: "Ethernet · maintenance & tactical datalink"
+  comm-nav-radio: "ARINC-429 · comm / nav radio"
+  flight-control-computer: "MIL-STD-1553 · flight control computer"
+  cockpit-display-unit: "MIL-STD-1553 · cockpit displays"
+  health-monitoring-unit: "Ethernet · HUMS"
+facts:
+  - "8 aircraft · 2 squadrons · 2 avionics blocks"
+  - "one OFP release = one manifest per platform"
+  - "datalink first, mission computer last"
+  - "no partial loads: commit or roll back"
+record:
+  stamp: "maintenance record"
+  created: "by the fleet readiness center"
+  artifact: "cmv22-v26.2"
+chapter_labels:
+  c1: "1 · The fleet"
+  c2: "2 · Anatomy of an aircraft"
+  c3: "3 · One aircraft, one manifest"
+  c4: "4 · Rollout by squadron"
+  c5: "5 · The record"
