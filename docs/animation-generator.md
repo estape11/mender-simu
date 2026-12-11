@@ -31,6 +31,9 @@ La animación hecha a mano de Drone Dominance
 (lotes, vendors, el Gauntlet); la generada es la vista de flota del mismo
 config y sirve para comprobar el generador con un segundo perfil.
 
+Guiones narrados de las animaciones NAVAIR, con glosario:
+`docs/animations/navair-scripts.md`.
+
 ## Los cinco capítulos
 
 Todas las animaciones generadas siguen la misma estructura; los tiempos se
