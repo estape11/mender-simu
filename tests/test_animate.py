@@ -27,6 +27,8 @@ LEO_CONFIG = str(ROOT / "config" / "config.leo-demo.yaml")
 LEO_SCENARIO = str(ROOT / "docs" / "animations" / "leo-constellation.yaml")
 DD_CONFIG = str(ROOT / "config" / "config.dd-demo.yaml")
 DD_SCENARIO = str(ROOT / "docs" / "animations" / "drone-dominance.yaml")
+NAVAIR_CONFIG = str(ROOT / "config" / "config.navair-demo.yaml")
+NAVAIR_SCENARIO = str(ROOT / "docs" / "animations" / "navair-cmv22.yaml")
 
 
 @pytest.fixture(scope="module")
@@ -130,6 +132,28 @@ class TestDroneDominanceScene:
         assert dd_scene["fault"]["rollback"] == ["gnss-ins"]
 
 
+class TestNavairScene:
+    def test_squadron_group_and_bit_failure_log(self):
+        scene = build_scene(
+            load_config(NAVAIR_CONFIG), load_scenario(NAVAIR_SCENARIO), MATERIAL
+        )
+        assert [d["id"] for d in scene["devices"]][:2] == ["169801", "169802"]
+        assert scene["group"]["value"] == "VRM-30"
+        by_id = {d["id"]: d for d in scene["devices"]}
+        assert by_id["169801"]["in_scope"] and by_id["169804"]["in_scope"]
+        assert by_id["169804"]["attrs"]["squadron"] == "VRM-30"
+        types = [c["type"] for c in scene["components"]]
+        assert types[0] == "datalink-terminal" and types[-1] == "mission-computer"
+        f = scene["fault"]
+        assert f["component_id"] == "CDU-804"
+        assert f["reason"] == "CDU-804: post-load BIT failed on MIL-STD-1553 bus"
+        assert f["rollback"] == [
+            "flight-control-computer",
+            "comm-nav-radio",
+            "datalink-terminal",
+        ]
+
+
 class TestValidation:
     def test_unknown_canary_is_rejected(self):
         scenario = load_scenario(LEO_SCENARIO)
@@ -180,6 +204,7 @@ class TestRenderAndCli:
         for cfg, scn, out in (
             (LEO_CONFIG, LEO_SCENARIO, "leo-constellation.html"),
             (DD_CONFIG, DD_SCENARIO, "drone-dominance.html"),
+            (NAVAIR_CONFIG, NAVAIR_SCENARIO, "navair-cmv22.html"),
         ):
             scene = build_scene(load_config(cfg), load_scenario(scn), MATERIAL)
             expected = render_html(scene)
@@ -189,7 +214,7 @@ class TestRenderAndCli:
             ), f"{out} is stale: run mender-simulator animate"
 
     def test_scenario_yaml_documents_its_command(self):
-        for scn in (LEO_SCENARIO, DD_SCENARIO):
+        for scn in (LEO_SCENARIO, DD_SCENARIO, NAVAIR_SCENARIO):
             text = Path(scn).read_text()
             assert "mender-simulator animate" in text
             assert isinstance(yaml.safe_load(text), dict)

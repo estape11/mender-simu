@@ -22,6 +22,7 @@ Animaciones generadas y sus escenarios, en `docs/animations/`:
 |---|---|---|
 | `leo-constellation.yaml` | `config/config.leo-demo.yaml` | 12 satélites, grupo `hw_revision = rev-b`, `SAT-LEO-004` falla el ADCS en el bus CAN, rollback, redeploy |
 | `drone-dominance.yaml` | `config/config.dd-demo.yaml` | lote Deep Strike, fix parcial v2.4 (solo `gnss-ins` y `c2-link`), `A-0421` no commitea el C2 link |
+| `navair-cmv22.yaml` | `config/config.navair-demo.yaml` | 8 CMV-22B, grupo `squadron = VRM-30`, BuNo `169804` falla la cockpit display unit (BIT en el bus 1553), rollback, redeploy |
 
 La animación hecha a mano de Drone Dominance
 (`docs/demo-drone-dominance-animation.html`) cuenta la historia del programa
