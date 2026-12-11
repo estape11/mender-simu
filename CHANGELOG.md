@@ -8,6 +8,38 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
 
 ## [Unreleased]
 
+### Added
+
+- Demo NAVAIR (#71): aeronaves en servicio como Systems del Orchestrator
+  y sistemas internos como devices estándar, en un mismo tenant. Perfil
+  `naval_aircraft` compartido por `cmv22` (CMV-22B), `mh60r` (MH-60R) y
+  `mq25` (MQ-25A): identidad por Bureau Number (`buno`), atributos
+  `platform` / `squadron` / `home_station` / `avionics_block` para grupos
+  dinámicos, computador de misión como host (se actualiza último), LRUs
+  sobre MIL-STD-1553 / ARINC-429 / Ethernet con `bit_status`, y log de
+  fallo que nombra el LRU y el bus (`CDU-804: post-load BIT failed on
+  MIL-STD-1553 bus`). Perfil `navair_lab`: nodos de laboratorio / bancos
+  de integración (`sil-node-x86`, `asset_tag`, `site` / `lab` / `program`
+  / `bench_role`). Material: `create-orchestrator-material.sh navair`
+  (`cmv22` / `mh60r` / `mq25`, el `datalink-terminal` es común) y
+  `create-demo-artifacts.sh navair_lab`. Config
+  `config/config.navair-demo.yaml` (8 + 10 + 6 aeronaves, 40 nodos,
+  `169804` falla la cockpit display unit con `cmv22-v26.2`), industrias
+  deshabilitadas en `config/config.yaml`, runbook `docs/demo-navair.md`.
+  Pruebas: `pytest` (240 passed; `tests/test_navair_fleet.py` cubre
+  identidades, componentes, inventario, telemetría, razón de fallo, el
+  update datalink→MC con rollback del CDU y la coherencia config ↔
+  material script), `black --check src/ tests/`, `flake8 src/ tests/`,
+  `shellcheck scripts/*.sh`, `VERSIONS="v26.1 v26.2"
+  ./scripts/create-orchestrator-material.sh navair <dir>` (6 manifests,
+  42 archivos).
+  Hallazgos: tres plataformas que comparten un tipo de componente
+  (`datalink-terminal`) generan el mismo artifact tres veces; la subida
+  responde 409 en la segunda y tercera y el script lo tolera, pero el
+  manifest de cada plataforma apunta al mismo `dlt-fw-vN`, que es lo que
+  se quiere contar. NAVAIR no lleva buques ni submarinos (NAVSEA): fuera
+  de alcance.
+
 ### Changed
 
 - Demo LEO: el OBC (`obc-host`, system component) reporta `os-v1` /

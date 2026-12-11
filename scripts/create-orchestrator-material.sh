@@ -15,6 +15,8 @@
 #           alpha-ds alpha-cqb
 #           dd (= the two Drone Dominance profiles, see docs/demo-drone-dominance.md)
 #           leo-bus-v2 (LEO constellation, see docs/orchestrator-simulation.md 5e)
+#           cmv22 mh60r mq25 (NAVAIR demo, see docs/demo-navair.md)
+#           navair (= the three NAVAIR platforms)
 #
 # VERSIONS="v1 v2 v2.1" selects the manifest/component versions generated
 # (default "v1 v2"; Test-Fix-Test demos want a broken v2 and a fixed v2.1).
@@ -43,15 +45,17 @@ GEN=scripts/mender-orchestrator-manifest-gen
 MENDER_URL="${MENDER_URL:-https://hosted.mender.io}"
 VERSIONS="${VERSIONS:-v1 v2}"
 FIX_SCOPE="${FIX_SCOPE:-}"
-ALL_PROFILES="system-core grid-site ev-platform ev-charging-hub uas-lidar uas-radar uas-eo ugv-light ugv-logistics alpha-ds alpha-cqb leo-bus-v2"
+ALL_PROFILES="system-core grid-site ev-platform ev-charging-hub uas-lidar uas-radar uas-eo ugv-light ugv-logistics alpha-ds alpha-cqb leo-bus-v2 cmv22 mh60r mq25"
 ATEC_PROFILES="uas-lidar uas-radar uas-eo ugv-light ugv-logistics"
 DD_PROFILES="alpha-ds alpha-cqb"
+NAVAIR_PROFILES="cmv22 mh60r mq25"
 
 usage() {
     echo "Usage: $0 <profile|atec> [output_dir]"
     echo "Profiles: $ALL_PROFILES"
     echo "  atec = $ATEC_PROFILES"
     echo "  dd   = $DD_PROFILES"
+    echo "  navair = $NAVAIR_PROFILES"
     echo "Env: VERSIONS=\"v1 v2 v2.1\" (default \"$VERSIONS\"), TOKEN=<PAT> to upload"
     echo "     FIX_SCOPE=\"gnss-ins c2-link\" (versions after the first only touch these)"
     exit 1
@@ -66,6 +70,12 @@ if [ "$PROFILE" = "atec" ]; then
 fi
 if [ "$PROFILE" = "dd" ]; then
     for p in $DD_PROFILES; do
+        "$0" "$p" "$OUTPUT_DIR"
+    done
+    exit 0
+fi
+if [ "$PROFILE" = "navair" ]; then
+    for p in $NAVAIR_PROFILES; do
         "$0" "$p" "$OUTPUT_DIR"
     done
     exit 0
@@ -124,6 +134,22 @@ case "$PROFILE" in
             alpha-cqb) SYSTEM_TYPE="dd-cqb" ;;
         esac
         COMPONENTS="autonomy-compute:ac-os:10 flight-controller:fc-fw:20 esc:esc-fw:25 gnss-ins:nav-fw:30 c2-link:link-fw:40 video-link:vtx-fw:50 target-recognition:atr-model:55 battery-mgmt:bms-fw:60 payload-interface:pi-fw:70"
+        ;;
+    # NAVAIR demo: fielded aircraft as Systems. Datalink first (never lose
+    # the maintenance link), then the LRUs on 1553 / ARINC-429, the mission
+    # computer (host, rootfs A/B) last. The datalink terminal is common to
+    # the three platforms (same artifact in the three manifests).
+    cmv22)
+        SYSTEM_TYPE="cmv-22b"
+        COMPONENTS="datalink-terminal:dlt-fw:10 comm-nav-radio:cnr-fw:20 flight-control-computer:fcc-sw:30 cockpit-display-unit:cdu-fw:40 health-monitoring-unit:hums-fw:50 mission-computer:mc-os:60"
+        ;;
+    mh60r)
+        SYSTEM_TYPE="mh-60r"
+        COMPONENTS="datalink-terminal:dlt-fw:10 radar-processor:radar-sw:20 acoustic-processor:acoustic-sw:30 esm-receiver:esm-fw:40 eo-ir-turret:flir-fw:41 cockpit-display-unit:cdu-fw:50 mission-processor:mp-os:60"
+        ;;
+    mq25)
+        SYSTEM_TYPE="mq-25a"
+        COMPONENTS="datalink-terminal:dlt-fw:10 satcom-terminal:satcom-fw:11 flight-control-computer:fcc-sw:20 nav-gps-ins:nav-fw:30 refueling-store-controller:ars-fw:40 vehicle-management-computer:vmc-os:50"
         ;;
     *) usage ;;
 esac

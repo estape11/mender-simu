@@ -44,6 +44,8 @@ class IndustryProfile:
             "uas_system": self._generate_uas_system_identity,
             "ugv_system": self._generate_ugv_system_identity,
             "aerospace_system": self._generate_aerospace_identity,
+            "naval_aircraft": self._generate_naval_aircraft_identity,
+            "navair_lab": self._generate_navair_lab_identity,
         }
 
         generator = generators.get(self.profile_key, self._generate_generic_identity)
@@ -104,6 +106,8 @@ class IndustryProfile:
             "uas_system": self._enrich_uas_system_static,
             "ugv_system": self._enrich_ugv_system_static,
             "aerospace_system": self._enrich_aerospace_static,
+            "naval_aircraft": self._enrich_naval_aircraft_static,
+            "navair_lab": self._enrich_navair_lab_static,
         }
 
         enricher = enrichers.get(self.profile_key)
@@ -140,6 +144,8 @@ class IndustryProfile:
             "uas_system": self._update_uas_system_telemetry,
             "ugv_system": self._update_ugv_system_telemetry,
             "aerospace_system": self._update_aerospace_telemetry,
+            "naval_aircraft": self._update_naval_aircraft_telemetry,
+            "navair_lab": self._update_navair_lab_telemetry,
         }
 
         updater = updaters.get(self.profile_key)
@@ -325,6 +331,27 @@ class IndustryProfile:
         return {
             "mac": self._generate_mac(),
             "spacecraft_id": f"{prefix}-{self._site_token(index)}",
+        }
+
+    def _generate_naval_aircraft_identity(self, index: int) -> Dict[str, str]:
+        """Bureau Number identity for System-tier naval aircraft (NAVAIR demo).
+
+        `buno_prefix` + site token -> 169801; the site token (801) is what
+        component ids are built from (`CDU-801`), so each platform gets its
+        own `site_number_start` and the BuNos never collide.
+        """
+        prefix = self.config.extra_config.get("buno_prefix", "169")
+        return {
+            "mac": self._generate_mac(),
+            "buno": f"{prefix}{self._site_token(index)}",
+        }
+
+    def _generate_navair_lab_identity(self, index: int) -> Dict[str, str]:
+        """Asset-tag identity for lab / integration bench nodes (NAVAIR demo)."""
+        prefix = self.config.extra_config.get("asset_tag_prefix", "NAWCAD")
+        return {
+            "mac": self._generate_mac(),
+            "asset_tag": f"{prefix}-{index + 1:05d}",
         }
 
     def _generate_generic_identity(self, index: int) -> Dict[str, str]:
@@ -554,6 +581,57 @@ class IndustryProfile:
         inventory["orbit_passes_total"] = random.randint(500, 9000)
         inventory["mission_status"] = "mission-ready"
 
+    def _enrich_naval_aircraft_static(self, inventory: Dict[str, Any]) -> None:
+        """Static attributes for fielded naval aircraft (System tier).
+
+        One platform per industry (CMV-22B, MH-60R, MQ-25A); the squadron,
+        home station and avionics block segment the fleet for dynamic
+        groups (update one squadron first). The installed manifest (the
+        aircraft's OFP release) is the artifact_name.
+        """
+        extra = self.config.extra_config
+        inventory["platform"] = extra.get("platform", "aircraft")
+        inventory["squadron"] = random.choice(extra.get("squadrons", ["VX-23"]))
+        inventory["home_station"] = random.choice(
+            extra.get("home_stations", ["NAS Patuxent River"])
+        )
+        inventory["avionics_block"] = random.choice(
+            extra.get("avionics_blocks", ["blk-1", "blk-2"])
+        )
+        inventory["maintenance_level"] = "O-level"
+        inventory["update_scheme"] = "dual-rootfs-ab"
+        inventory["artifact_verification"] = "signed-only"
+        inventory["identity_key_storage"] = "tpm"
+        environment, link = random.choice(
+            [
+                ("flight-line", "wired-lan"),
+                ("hangar", "wired-lan"),
+                ("embarked", "shipboard-lan"),
+            ]
+        )
+        inventory["network_environment"] = environment
+        inventory["link_type"] = link
+        inventory["flight_hours"] = random.randint(200, 4000)
+        inventory["mission_status"] = "mission-ready"
+
+    def _enrich_navair_lab_static(self, inventory: Dict[str, Any]) -> None:
+        """Static attributes for engineering-lab and systems-integration
+        bench nodes: site, lab, bench and the program under test, so the
+        same baseline can be rolled out site by site."""
+        extra = self.config.extra_config
+        inventory["site"] = random.choice(extra.get("sites", ["NAS Patuxent River"]))
+        inventory["lab"] = random.choice(extra.get("labs", ["SIL"]))
+        inventory["program"] = random.choice(extra.get("programs", ["CMV-22B"]))
+        inventory["bench_role"] = random.choice(
+            extra.get("bench_roles", ["sil-node", "hil-rig", "data-logger"])
+        )
+        inventory["os_build"] = extra.get("os_build", "navair-linux-2026.11")
+        inventory["config_baseline"] = extra.get("config_baseline", "lab-baseline-26.1")
+        inventory["update_scheme"] = "dual-rootfs-ab"
+        inventory["artifact_verification"] = "signed-only"
+        inventory["link_type"] = "wired-lan"
+        inventory["bench_status"] = "available"
+
     # Dynamic attribute updaters (called on each poll)
     # Note: Mender is NOT a real-time telemetry system. These are device
     # status attributes that change infrequently, not sensor readings.
@@ -677,6 +755,20 @@ class IndustryProfile:
         inventory["link_status"] = "degraded" if random.random() < 0.1 else "nominal"
         inventory["last_contact_gs"] = inventory.get("gateway_node", "GS-NORTH-01")
 
+    def _update_naval_aircraft_telemetry(self, inventory: Dict[str, Any]) -> None:
+        """Aircraft status between sorties: hours flown and the maintenance link."""
+        inventory["flight_hours"] = inventory.get("flight_hours", 0) + random.randint(
+            0, 2
+        )
+        inventory["link_status"] = "degraded" if random.random() < 0.05 else "nominal"
+
+    def _update_navair_lab_telemetry(self, inventory: Dict[str, Any]) -> None:
+        """Bench occupancy changes between test campaigns, not per poll."""
+        if random.random() < 0.05:
+            inventory["bench_status"] = random.choice(
+                ["available", "available", "in-test", "maintenance"]
+            )
+
     # System tier: components
 
     def generate_components(self, index: int) -> Dict[str, Dict[str, Any]]:
@@ -727,6 +819,7 @@ class IndustryProfile:
             "uas_system": self._update_uas_system_components,
             "ugv_system": self._update_ugv_system_components,
             "aerospace_system": self._update_aerospace_components,
+            "naval_aircraft": self._update_naval_aircraft_components,
         }
         updater = updaters.get(self.profile_key)
         if updater:
@@ -739,12 +832,18 @@ class IndustryProfile:
         commit; None keeps the generic log lines.
 
         Avionics profiles name the subsystem and its bus, as a real interface
-        script would (e.g. "ADCS-004: checksum mismatch on CAN bus").
+        script would (e.g. "ADCS-004: checksum mismatch on CAN bus",
+        "CDU-804: post-load BIT failed on MIL-STD-1553 bus").
         """
-        if self.profile_key != "aerospace_system":
-            return None
-        bus = str(component.get("bus", "data")).upper()
-        return f"{component_id}: checksum mismatch on {bus} bus"
+        bus = str(component.get("bus", "data"))
+        if self.profile_key == "aerospace_system":
+            return f"{component_id}: checksum mismatch on {bus.upper()} bus"
+        if self.profile_key == "naval_aircraft":
+            label = {"1553": "MIL-STD-1553", "arinc-429": "ARINC-429"}.get(
+                bus, bus.capitalize()
+            )
+            return f"{component_id}: post-load BIT failed on {label} bus"
+        return None
 
     def _update_grid_site_components(
         self, components_data: Dict[str, Dict[str, Any]]
@@ -879,6 +978,26 @@ class IndustryProfile:
                         ["ok", "ok", "needs-calibration"]
                     )
             elif ctype == "sband-transceiver":
+                if "link_quality" not in comp:
+                    comp["link_quality"] = "nominal"
+                elif random.random() < 0.1:
+                    comp["link_quality"] = random.choice(
+                        ["nominal", "nominal", "degraded"]
+                    )
+
+    def _update_naval_aircraft_components(
+        self, components_data: Dict[str, Dict[str, Any]]
+    ) -> None:
+        """Per-LRU status for naval aircraft: built-in test result on every
+        line-replaceable unit and link quality on the datalinks."""
+        for comp_id, comp in components_data.items():
+            self._ensure_serial(comp_id, comp)
+            if "bit_status" not in comp:
+                comp["bit_status"] = "pass"
+            elif random.random() < 0.02:
+                comp["bit_status"] = random.choice(["pass", "pass", "degraded"])
+            ctype = comp.get("component_type", "")
+            if "datalink" in ctype or "satcom" in ctype:
                 if "link_quality" not in comp:
                     comp["link_quality"] = "nominal"
                 elif random.random() < 0.1:

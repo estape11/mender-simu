@@ -343,6 +343,171 @@ industries:
 # ver config/config.atec-demo.yaml y docs/demo-atec-plan.md.
 
 # Simulated error messages for failed updates
+
+  # ---- Demo NAVAIR (docs/demo-navair.md, config lista en config/config.navair-demo.yaml) ----
+  # ---- Fielded aircraft (System tier) ------------------------------------
+  cmv22:
+    enabled: false
+    profile: naval_aircraft
+    preauth: true
+    count: 8
+    bandwidth_kbps: 2000
+    tier: "system"
+    system_type: "cmv-22b"
+    id_prefix: "ACFT"
+    id_format: "ACFT-{buno}"
+    buno_prefix: "169"
+    site_number_start: 801        # BuNo 169801 .. 169808
+    platform: "CMV-22B"
+    squadrons: ["VRM-30", "VRM-40"]
+    home_stations: ["NAS North Island", "NAS Norfolk"]
+    avionics_blocks: ["blk-10", "blk-20"]
+    inventory:
+      device_type: "cmv-22b-mission-computer"
+      artifact_name: "cmv22-v26.1"
+      kernel_version: "6.6.0-rt"
+    components:
+      - component_type: "datalink-terminal"
+        id_format: "DLT-{site_id}"
+        initial_version: "dlt-fw-v26.1"
+        attrs: { bus: "ethernet" }
+      - component_type: "comm-nav-radio"
+        id_format: "CNR-{site_id}"
+        initial_version: "cnr-fw-v26.1"
+        attrs: { bus: "arinc-429" }
+      - component_type: "flight-control-computer"
+        id_format: "FCC-{site_id}"
+        initial_version: "fcc-sw-v26.1"
+        attrs: { bus: "1553" }
+      - component_type: "cockpit-display-unit"
+        id_format: "CDU-{site_id}"
+        initial_version: "cdu-fw-v26.1"
+        attrs: { bus: "1553" }
+      - component_type: "health-monitoring-unit"
+        id_format: "HUMS-{site_id}"
+        initial_version: "hums-fw-v26.1"
+        attrs: { bus: "ethernet" }
+      - component_type: "mission-computer"
+        id_format: "MC-{site_id}"
+        initial_version: "mc-os-v26.1"
+        system_component: true
+
+  mh60r:
+    enabled: false
+    profile: naval_aircraft
+    preauth: true
+    count: 10
+    bandwidth_kbps: 2000
+    tier: "system"
+    system_type: "mh-60r"
+    id_prefix: "ACFT"
+    id_format: "ACFT-{buno}"
+    buno_prefix: "168"
+    site_number_start: 601        # BuNo 168601 .. 168610
+    platform: "MH-60R"
+    squadrons: ["HSM-41", "HSM-71", "HSM-73"]
+    home_stations: ["NAS North Island", "NAS Jacksonville"]
+    avionics_blocks: ["blk-10", "blk-20"]
+    inventory:
+      device_type: "mh-60r-mission-processor"
+      artifact_name: "mh60r-v26.1"
+      kernel_version: "6.6.0-rt"
+    components:
+      - component_type: "datalink-terminal"
+        id_format: "DLT-{site_id}"
+        initial_version: "dlt-fw-v26.1"
+        attrs: { bus: "ethernet" }
+      - component_type: "radar-processor"
+        id_format: "RDR-{site_id}"
+        initial_version: "radar-sw-v26.1"
+        attrs: { bus: "ethernet" }
+      - component_type: "acoustic-processor"
+        id_format: "ACP-{site_id}"
+        initial_version: "acoustic-sw-v26.1"
+        attrs: { bus: "ethernet" }
+      - component_type: "esm-receiver"
+        id_format: "ESM-{site_id}"
+        initial_version: "esm-fw-v26.1"
+        attrs: { bus: "1553" }
+      - component_type: "eo-ir-turret"
+        id_format: "FLIR-{site_id}"
+        initial_version: "flir-fw-v26.1"
+        attrs: { bus: "1553" }
+      - component_type: "cockpit-display-unit"
+        id_format: "CDU-{site_id}"
+        initial_version: "cdu-fw-v26.1"
+        attrs: { bus: "1553" }
+      - component_type: "mission-processor"
+        id_format: "MP-{site_id}"
+        initial_version: "mp-os-v26.1"
+        system_component: true
+
+  mq25:
+    enabled: false
+    profile: naval_aircraft
+    preauth: true
+    count: 6
+    bandwidth_kbps: 2000
+    tier: "system"
+    system_type: "mq-25a"
+    id_prefix: "ACFT"
+    id_format: "ACFT-{buno}"
+    buno_prefix: "170"
+    site_number_start: 401        # BuNo 170401 .. 170406
+    platform: "MQ-25A"
+    squadrons: ["VUQ-1", "VX-23"]
+    home_stations: ["NAS Patuxent River", "NAS Point Mugu"]
+    avionics_blocks: ["blk-10", "blk-20"]
+    inventory:
+      device_type: "mq-25a-vehicle-management-computer"
+      artifact_name: "mq25-v26.1"
+      kernel_version: "6.6.0-rt"
+    components:
+      - component_type: "datalink-terminal"
+        id_format: "DLT-{site_id}"
+        initial_version: "dlt-fw-v26.1"
+        attrs: { bus: "ethernet" }
+      - component_type: "satcom-terminal"
+        id_format: "SATCOM-{site_id}"
+        initial_version: "satcom-fw-v26.1"
+        attrs: { bus: "ethernet" }
+      - component_type: "flight-control-computer"
+        id_format: "FCC-{site_id}"
+        initial_version: "fcc-sw-v26.1"
+        attrs: { bus: "1553" }
+      - component_type: "nav-gps-ins"
+        id_format: "NAV-{site_id}"
+        initial_version: "nav-fw-v26.1"
+        attrs: { bus: "arinc-429" }
+      - component_type: "refueling-store-controller"
+        id_format: "ARS-{site_id}"
+        initial_version: "ars-fw-v26.1"
+        attrs: { bus: "1553" }
+      - component_type: "vehicle-management-computer"
+        id_format: "VMC-{site_id}"
+        initial_version: "vmc-os-v26.1"
+        system_component: true
+
+  # ---- Internal systems (standard tier, rootfs) --------------------------
+  navair_lab:
+    enabled: false
+    preauth: true
+    count: 40
+    bandwidth_kbps: 100000
+    id_prefix: "LAB"
+    id_format: "LAB-{asset_tag}"
+    asset_tag_prefix: "NAWCAD"
+    sites: ["NAS Patuxent River", "NAWCWD China Lake", "NAWCAD Lakehurst"]
+    labs: ["SIL-A", "SIL-B", "HIL-1", "ACETEF"]
+    programs: ["CMV-22B", "MH-60R", "MQ-25A"]
+    bench_roles: ["sil-node", "hil-rig", "data-logger", "test-controller"]
+    os_build: "navair-linux-2026.11"
+    config_baseline: "lab-baseline-26.1"
+    inventory:
+      device_type: "sil-node-x86"
+      artifact_name: "v1.0.0"
+      kernel_version: "6.6.0-rt"
+
 error_messages:
   - "Kernel panic: VFS: Unable to mount root fs on unknown-block(0,0)"
   - "Checksum mismatch: expected {expected}, got {actual}"

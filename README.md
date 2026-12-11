@@ -89,6 +89,7 @@ industries:
 | EV Charging | ev-charger-ocpp-2.0 | mac, evse_id | 1000 KB/s |
 | UAS Airframe | quad-x | mac, tail_number | 400 KB/s |
 | UAS GCS | gcs | mac, station_id | 5000 KB/s |
+| NAVAIR lab / bench (`navair_lab`) | sil-node-x86 | mac, asset_tag | 100000 KB/s |
 
 **Perfiles System (Mender Orchestrator)** — ver la sección [Systems](#systems-mender-orchestrator):
 
@@ -102,6 +103,7 @@ industries:
 | ugv_light / ugv_logistics (`profile: ugv_system`) | ugv-light / ugv-logistics | autonomy compute + stack + drive-by-wire + sensores + comms + C2 (+ lanzador) | mac, vehicle_id |
 | dd_deep_strike / dd_cqb (`profile: uas_system`) | dd-deep-strike / dd-cqb | autonomy compute + FC + 4 ESC + GNSS/INS + C2 link + video + ATR + BMS + payload-interface | mac, tail_number |
 | leo_satellite (`profile: aerospace_system`) | leo-bus-v2 | S-Band radio (uart) + EPS + ADCS + propulsión (can) + star tracker + payload X-Band SDR (spw) + OBC Buildroot (host, se actualiza último) | mac, spacecraft_id |
+| cmv22 / mh60r / mq25 (`profile: naval_aircraft`) | cmv-22b / mh-60r / mq-25a | datalink terminal (ethernet, común a las tres) + LRUs sobre 1553 / ARINC-429 (radio, FCC, displays, radar, sónar, ESM, FLIR, SATCOM, nav, ARS) + computador de misión (host, se actualiza último) | mac, buno |
 
 **Notas:**
 - `device_type` es parte del inventory, no del identity
@@ -254,6 +256,7 @@ brew install mender-artifact  # macOS
 ./scripts/create-demo-artifacts.sh medical
 ./scripts/create-demo-artifacts.sh industrial_iot
 ./scripts/create-demo-artifacts.sh retail
+./scripts/create-demo-artifacts.sh navair_lab   # nodos de lab de la demo NAVAIR
 
 # Todas las industrias
 ./scripts/create-demo-artifacts.sh all

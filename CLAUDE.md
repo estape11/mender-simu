@@ -22,6 +22,10 @@ Dos clases de dispositivo:
   `docs/demo-drone-dominance.md`, config `config/config.dd-demo.yaml`) y la
   constelación LEO (`leo_satellite`, perfil `aerospace_system`, OBC
   Buildroot que se actualiza último; `config/config.leo-demo.yaml`).
+  Demo NAVAIR (`docs/demo-navair.md`, `config/config.navair-demo.yaml`):
+  aeronaves `cmv22` / `mh60r` / `mq25` sobre el perfil `naval_aircraft`
+  (identidad `buno`, computador de misión host último, LRUs en 1553 /
+  ARINC-429 / Ethernet) y nodos de lab `navair_lab` como devices estándar.
   Ver **`docs/orchestrator-simulation.md`** y **`docs/demo-atec-plan.md`**
   (config lista: `config/config.atec-demo.yaml`; runbook validado contra el
   tenant: `docs/demo-atec.md`).
@@ -32,7 +36,7 @@ Dos clases de dispositivo:
 python3 -m venv venv && source venv/bin/activate
 pip install -e .                 # instala runtime + herramientas de dev
 
-pytest                           # correr tests (226, todos deben pasar)
+pytest                           # correr tests (240, todos deben pasar)
 pytest --cov --cov-report=term-missing   # cobertura; gate: fail_under=55 (ver pyproject)
 black --check src/ tests/        # formato (gate de CI)
 flake8 src/ tests/               # lint (gate de CI)
