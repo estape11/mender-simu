@@ -106,6 +106,9 @@ Grupos dinámicos (`POST /api/management/v2/inventory/filters`):
    `lab-pax-river`; después `lab-program-cmv22`. Mismo flujo, sin manifests.
 7. **Registro**: Deployments → cada deployment con su resultado por device.
 
+Guiones de narración de las tres animaciones (inglés, con traducción y
+glosario de la jerga): `docs/animations/navair-scripts.md`.
+
 ## 5. Gotchas
 
 - **`device_type` de los systems = `system_type`** (`cmv-22b`, `mh-60r`,
