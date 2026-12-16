@@ -51,6 +51,31 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
 
 ### Added
 
+- Add-on **Monitor** simulado (#75): con `simulator.addons.monitor` los
+  devices publican sus checks (`POST /api/devices/v1/devicemonitor/config`,
+  una vez por JWT): dos comunes (`mender-connect` service,
+  `mender-auth-dbus` dbus) más un service y un log del vocabulario de cada
+  perfil (`simulation/monitor.py`); y mandan alertas `CRITICAL` / `OK`
+  (`POST .../alert`) desde un `MonitorEngine` puro: incidentes al azar
+  (`incident_rate` por poll y check, default 0) o programados para demos
+  (`incidents: [{device_id, check, after_polls, recovery_polls, times}]`,
+  `device_id` acepta el id interno o un valor de identidad), que vuelven a
+  OK tras `recovery_polls`. Las alertas de log llevan `log_pattern`,
+  `log_file_path` y líneas de contexto (`lines_before` / `line_matching` /
+  `lines_after`) que la UI muestra como "view log". Nuevo
+  `client/devicemonitor.py` (lotes de 128, 401 → re-auth), validación de
+  las opciones en el config.
+  Pruebas: `pytest` (292 passed, 30 nuevos en `tests/test_addons_monitor.py`),
+  `black --check src/ tests/`, `flake8 src/ tests/`; en vivo contra
+  hosted.mender.io (2 `automotive` + 1 `system_core`, dos incidentes
+  programados): alertas CRITICAL y OK con subject/details correctos en
+  `GET /devicemonitor/devices/{id}/alerts` y en la pestaña Monitoring.
+  Hallazgos: hosted guarda los checks de `/devicemonitor/config` **por
+  tenant, no por device** (último que publica gana; con tres devices
+  publicando solo el último conserva sus checks, los otros devuelven `[]`),
+  las alertas sí van por device → reportar como bug de backend; el endpoint
+  de config tiene rate limit por device (~2/min, 429) y el 429 no borra lo
+  guardado.
 - Add-on **Configure** simulado (#74): bloque `simulator.addons`
   (`configure` / `monitor` / `troubleshoot`, apagados por defecto, filtro
   `industries` validado). Los devices con Configure activo reportan su

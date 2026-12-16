@@ -348,10 +348,12 @@ simulator:
       industries: [automotive]   # opcional: solo esas industrias
 ```
 
-Configure está implementado (reporte de la configuración por perfil,
-deployments de configuración con success/rollback en devices estándar y
-systems); Monitor (#75) y Troubleshoot (#68) siguen. Diseño, protocolo y
-hallazgos: [`docs/addons-simulation.md`](docs/addons-simulation.md).
+Configure (reporte de la configuración por perfil, deployments de
+configuración con success/rollback en devices estándar y systems) y
+Monitor (checks por perfil, alertas CRITICAL/OK al azar con
+`incident_rate` o programadas con `incidents`) están implementados;
+Troubleshoot (#68) sigue. Diseño, protocolo y hallazgos:
+[`docs/addons-simulation.md`](docs/addons-simulation.md).
 
 ### Animaciones de demo
 

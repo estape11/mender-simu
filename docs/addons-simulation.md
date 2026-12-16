@@ -2,8 +2,7 @@
 
 > Plan y diseño para que los devices simulados también hablen con los tres
 > add-ons de Hosted Mender. Cada add-on entra en su propio PR: Configure
-> (#74, este documento §2), Monitor (#75, §3) y Troubleshoot / mender-connect
-> (#68, §4). Todo lo marcado como *verificado* se probó contra
+> (#74, §2), Monitor (#75, §3) y Troubleshoot / mender-connect (#68, §4). Todo lo marcado como *verificado* se probó contra
 > hosted.mender.io (tenant enterprise con los tres add-ons habilitados) el
 > 16-dic-2026.
 
@@ -129,17 +128,90 @@ y el inventario muestra `data-partition.mender-configure.version` y
 - Las claves se reportan como string aunque la UI permita escribir números:
   la API de device declara `additionalProperties: string`.
 
-## 3. Monitor (plan, #75)
+## 3. Monitor (verificado)
 
-- `POST /api/devices/v1/devicemonitor/config` con los checks del device
-  (`[{name, type, status}]`) y `POST .../alert` con alertas
-  `CRITICAL` / `OK` (`subject: {name, type, status, details}`; `details`
-  admite `description`, `lines_before`, `line_matching`, `lines_after` para
-  los checks de log).
-- Checks por perfil: servicios systemd (`mender-connect`, `mender-updated` y
-  uno o dos propios de la industria), patrones de log y `dbus`. Generador de
-  incidentes con baja probabilidad por poll y vuelta a OK; inyección
-  determinista para demos al estilo de `fault_injection`.
+### 3.1 Protocolo real
+
+- El daemon `mender-monitor` corre *checks* de tres subsistemas:
+  `service` (una unidad systemd debe estar activa), `log` (un patrón en un
+  archivo o stream de log, con expiración) y `dbus` (una señal D-Bus).
+- Publica la lista de checks con `POST /api/devices/v1/devicemonitor/config`
+  (`[{name, type, status}]`, 1–128 entradas, 204) y manda alertas con
+  `POST .../alert` (`[{name, level, subject: {name, type, status,
+  details?}, timestamp}]`). `level` es `CRITICAL` u `OK` (también existen
+  `WARNING` e `INFO`); `details` admite `description`, `log_pattern`,
+  `log_file_path` y las líneas de contexto `lines_before` /
+  `line_matching` / `lines_after` (`{line_number, data}`), que la UI
+  muestra como "view log".
+- Management: `GET /api/management/v1/devicemonitor/devices/{id}/alerts`,
+  `/alerts/latest` (lo que la pestaña *Monitoring* muestra arriba) y
+  `/config` (los checks).
+
+### 3.2 Qué hace el simulador
+
+```yaml
+simulator:
+  addons:
+    monitor:
+      enabled: true
+      industries: [automotive]      # opcional
+      incident_rate: 0.01           # prob. por poll y check de un incidente (default 0)
+      recovery_polls: 3             # polls en CRITICAL antes del OK (default 3)
+      incidents:                    # inyección determinista para demos
+        - device_id: 1HGBH4V0000000000   # id interno o valor de identidad
+          check: can-bus
+          after_polls: 2            # dispara en ese poll tras arrancar
+          recovery_polls: 4         # opcional
+          times: 1                  # presupuesto, se resetea al reiniciar
+```
+
+- Checks por perfil (`simulation/monitor.py`): dos comunes
+  (`mender-connect` service y `mender-auth-dbus` dbus) más un service y un
+  log del vocabulario de cada vertical (`telematics-agent` + `can-bus` en
+  automotive, `obc-flight-sw` + `adcs` en `aerospace_system`,
+  `mission-computer` + `hums` en `naval_aircraft`, …). Se publican una vez
+  por JWT (tras cada autenticación), como la configuración de Configure.
+- `MonitorEngine` (puro, sin I/O): en cada poll cierra los incidentes que
+  vencieron (alerta `OK`), dispara los programados y, con
+  `incident_rate`, abre incidentes al azar en los checks tranquilos (los
+  `dbus` nunca; un check recién recuperado no reincide en el mismo poll).
+  Las alertas de log traen tres líneas antes, la que matchea y dos
+  después, con números de línea que avanzan entre incidentes.
+- Los incidentes no se persisten: al reiniciar el simulador el presupuesto
+  de `incidents` se resetea (igual que `fault_injection`).
+
+### 3.3 Cómo probarlo
+
+```bash
+python -m mender_simulator -c config/config.addons.local.yaml   # monitor.enabled: true
+curl -s -H "Authorization: Bearer $JWT" \
+  https://hosted.mender.io/api/management/v1/devicemonitor/devices/$DEV/alerts | jq
+curl -s -H "Authorization: Bearer $JWT" \
+  https://hosted.mender.io/api/management/v1/devicemonitor/devices/$DEV/config | jq
+```
+
+Verificado el 16-dic-2026 con 2 `automotive` + 1 `system_core` y dos
+incidentes programados: las alertas `CRITICAL` (log `can-bus` con líneas
+de contexto, service `gateway-agent`) y sus `OK` aparecen en `/alerts`
+con `subject`, `details` y timestamps correctos, y en la pestaña
+*Monitoring* del device.
+
+### 3.4 Hallazgos
+
+- **Hosted guarda los checks (`/devicemonitor/config`) por tenant, no por
+  device**: cada `POST /config` pisa el de cualquier otro device del
+  tenant (último que publica gana; probado con tres devices publicando
+  con 1 s de separación: solo el último conserva sus checks, los otros
+  dos devuelven `[]` en `GET /devices/{id}/config`). Las alertas sí se
+  guardan por device. Efecto en demos: la lista de checks de la pestaña
+  *Monitoring* solo se ve en el último device que publicó; las alertas y
+  el estado se ven en todos. Reportar como bug del backend
+  (`devicemonitor.SetConfiguration`); el simulador no puede evitarlo.
+- `POST /devicemonitor/config` tiene rate limit por device (~2 por
+  minuto → 429); el cliente lo reporta como error y la publicación se
+  reintenta en el siguiente poll (sigue pendiente hasta que entra).
+- Un 429 no borra la config guardada; tampoco la borran las alertas, el
+  `PUT` de deviceconfig, el inventario ni una re-autenticación.
 
 ## 4. Troubleshoot / mender-connect (plan, #68)
 
