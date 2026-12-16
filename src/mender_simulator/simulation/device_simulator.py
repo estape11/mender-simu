@@ -17,6 +17,7 @@ from ..client.inventory import InventoryClient
 from ..client.deployments import DeploymentsClient, DeploymentState, Deployment
 from ..client.deviceconfig import DeviceConfigClient
 from ..client.devicemonitor import DeviceMonitorClient
+from ..client.deviceconnect import DeviceConnectClient
 from ..client.preauth import PreauthClient
 from ..client.exceptions import AuthenticationError
 from ..utils.config import Config
@@ -29,12 +30,18 @@ from .configure import (
     is_configuration_deployment,
     parse_configuration_artifact,
 )
+from .connect_session import (
+    DEFAULT_MAX_SHELLS,
+    DEFAULT_RECONNECT_MAX_S,
+    ConnectSession,
+)
 from .monitor import (
     DEFAULT_INCIDENT_RATE,
     DEFAULT_RECOVERY_POLLS,
     MonitorEngine,
     checks_for_profile,
 )
+from .vfs import VirtualFS, build_device_fs
 from .profiles import IndustryProfile
 
 #: Relative jitter applied to every wait between polls (+/-10%), so that
@@ -137,6 +144,19 @@ class DeviceSimulator:
         )
         self._monitor_config_token: Optional[str] = None
 
+        # Troubleshoot add-on (mender-connect): websocket with a fake shell
+        # and file transfer on a virtual filesystem. The orchestrator may
+        # clear ``connect_enabled`` to honour ``max_devices``.
+        connect_cfg = config.simulator.addons.troubleshoot
+        self.connect_enabled = connect_cfg.applies_to(device.industry_profile)
+        self.deviceconnect_client: Optional[DeviceConnectClient] = (
+            DeviceConnectClient(config.server.url, session=self._session)
+            if self.connect_enabled
+            else None
+        )
+        self._connect_session: Optional[ConnectSession] = None
+        self._connect_task: Optional[asyncio.Task] = None
+
         self._running = False
         self._current_deployment: Optional[Deployment] = None
         self._force_poll_event = asyncio.Event()
@@ -165,6 +185,9 @@ class DeviceSimulator:
             if self.devicemonitor_client:
                 self.devicemonitor_client._session = self._session
                 self.devicemonitor_client._owns_session = False
+            if self.deviceconnect_client:
+                self.deviceconnect_client._session = self._session
+                self.deviceconnect_client._owns_session = False
 
         try:
             # Initial authentication
@@ -173,6 +196,11 @@ class DeviceSimulator:
                     f"Device {self.device.device_id} failed initial auth, "
                     "will retry on next poll"
                 )
+
+            # Troubleshoot add-on: keep the mender-connect websocket open
+            if self.connect_enabled and self.deviceconnect_client:
+                self._connect_session = self._build_connect_session()
+                self._connect_task = asyncio.create_task(self._connect_session.run())
 
             # Main simulation loop
             while self._running:
@@ -208,6 +236,15 @@ class DeviceSimulator:
 
     async def _cleanup(self) -> None:
         """Clean up resources."""
+        if self._connect_session is not None:
+            await self._connect_session.stop()
+        if self._connect_task is not None:
+            self._connect_task.cancel()
+            try:
+                await self._connect_task
+            except (asyncio.CancelledError, Exception):
+                pass
+            self._connect_task = None
         if self._owns_session and self._session and not self._session.closed:
             await self._session.close()
         else:
@@ -348,6 +385,51 @@ class DeviceSimulator:
         return device_id == self.device.device_id or device_id in set(
             self.device.identity_data.values()
         )
+
+    # ------------------------------------------------------------------ #
+    # Troubleshoot add-on (mender-connect)                               #
+    # ------------------------------------------------------------------ #
+    def _build_connect_session(self) -> ConnectSession:
+        options = self.config.simulator.addons.troubleshoot.options
+        return ConnectSession(
+            device_id=self.device.device_id,
+            hostname=str(
+                self.device.inventory_data.get("hostname", self.device.device_id)
+            ),
+            client=self.deviceconnect_client,
+            token_getter=lambda: self.device.auth_token,
+            fs_builder=self._build_vfs,
+            inventory_getter=lambda: {
+                **self.device.inventory_data,
+                **self._inventory_extras(),
+            },
+            components_getter=lambda: self.device.components_data,
+            on_check_update=self.force_poll,
+            on_send_inventory=self.force_poll,
+            file_transfer=bool(options.get("file_transfer", True)),
+            max_shells=int(options.get("max_shells", DEFAULT_MAX_SHELLS)),
+            reconnect_max_s=float(
+                options.get("reconnect_max_s", DEFAULT_RECONNECT_MAX_S)
+            ),
+        )
+
+    def _build_vfs(self) -> VirtualFS:
+        """The device's virtual filesystem, from its current state."""
+        return build_device_fs(
+            hostname=str(
+                self.device.inventory_data.get("hostname", self.device.device_id)
+            ),
+            inventory={**self.device.inventory_data, **self._inventory_extras()},
+            server_url=self.config.server.url,
+            components=self.device.components_data or None,
+            config_data=self.device.config_data if self._configure_enabled else None,
+            monitor_checks=self._monitor.config_payload() if self._monitor else None,
+            identity=self.device.identity_data,
+        )
+
+    @property
+    def connect_session(self) -> Optional[ConnectSession]:
+        return self._connect_session
 
     # ------------------------------------------------------------------ #
     # Monitor add-on                                                     #

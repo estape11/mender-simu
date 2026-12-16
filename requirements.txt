@@ -17,6 +17,9 @@ cryptography>=41.0.0,<48
 # Database
 aiosqlite>=0.19.0,<1
 
+# Troubleshoot add-on (mender-connect protocol over websocket)
+msgpack>=1.0,<2
+
 # Testing
 pytest>=7.4.0,<10
 pytest-asyncio>=0.21.0,<2

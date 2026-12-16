@@ -29,7 +29,11 @@ simulator:
       # incidents:              # scheduled incidents for demos
       #   - {device_id: "UAS-0142", check: flight-controller, after_polls: 2}
     troubleshoot:
-      enabled: false        # remote terminal / file transfer — see issue #68
+      enabled: false        # mender-connect: remote terminal + file transfer
+      # max_devices: 25         # websockets kept open at most
+      # max_shells: 1           # shell sessions per device
+      # file_transfer: true     # advertise file transfer v2
+      # reconnect_max_s: 300    # reconnect backoff cap
 
 # Industry profiles with device groups
 industries:
