@@ -51,6 +51,34 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
 
 ### Added
 
+- Add-on **Configure** simulado (#74): bloque `simulator.addons`
+  (`configure` / `monitor` / `troubleshoot`, apagados por defecto, filtro
+  `industries` validado). Los devices con Configure activo reportan su
+  configuración (`PUT /api/devices/v1/deviceconfig/configuration`, una vez
+  por JWT como el script real) con claves por perfil (`log_level`,
+  `telemetry_interval`, `ntp_server`, `timezone` más dos o tres del
+  vocabulario de cada industria, o un bloque `configuration:` explícito),
+  anuncian `mender-configure` en `update_modules` y aceptan los deployments
+  de configuración de la UI/API: se detectan por la URI
+  `/download/configuration/`, se baja el artifact generado por el server y
+  se lee `headers/0000/type-info` + `meta-data`; success aplica y reporta
+  la config (`artifact_name` → `configuration-<id>` y
+  `data-partition.mender-configure.version` como el cliente real; los
+  systems conservan el manifest en `artifact_name`), failure (`success_rate`,
+  descarga o tipo inválido) deja la config anterior. Config persistida en
+  `devices.config_data` (migración aditiva). Nuevo `client/deviceconfig.py`,
+  `simulation/configure.py`, doc `docs/addons-simulation.md` con el plan
+  de los tres add-ons.
+  Pruebas: `pytest` (262 passed, 36 nuevos en `tests/test_addons_configure.py`),
+  `black --check src/ tests/`, `flake8 src/ tests/`; en vivo contra
+  hosted.mender.io (tenant enterprise, 2 `automotive` + 1 `system_core`):
+  reporte inicial visible en Configuration → reported, dos deployments de
+  configuración por API resueltos `finished` / `success: 1` con
+  `reported == configured` e inventario con `data-partition.mender-configure.version`.
+  Hallazgos: hosted sirve deployments de configuración también a devices
+  tier `system` (el artifact se genera con el `system_type` como
+  device_type); `deployments/next` no marca el tipo del deployment, solo la
+  URI lo delata; la API de device exige valores string.
 - Generador de animaciones `mender-simulator animate` (#65): produce la
   animación de demo (HTML autocontenido, 5 capítulos: flota → anatomía →
   un manifest → rollout por grupo → registro) a partir de la **misma config
