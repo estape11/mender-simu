@@ -485,6 +485,7 @@ class TestConfigureOnSystems:
 
     def make_system(self):
         config = make_system_config()
+        config.simulator.success_rate = 1.0  # deterministic: no random failure
         config.simulator.addons.configure = AddonConfig(enabled=True)
         profile = IndustryProfile(config.industries["system_core"])
         device = Device(
