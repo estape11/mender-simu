@@ -172,13 +172,19 @@ def decode(data: bytes) -> ProtoMsg:
     body = frame.get("body") or b""
     if isinstance(body, str):
         body = body.encode("utf-8")
-    return ProtoMsg(
-        proto=int(hdr.get("proto", 0)),
-        typ=str(hdr.get("typ") or ""),
-        sid=str(hdr.get("sid") or ""),
-        props=dict(hdr.get("props") or {}),
-        body=bytes(body),
-    )
+    props = hdr.get("props") or {}
+    if not isinstance(props, dict) or not isinstance(body, (bytes, bytearray)):
+        raise ValueError("frame props must be a map and body bytes")
+    try:
+        return ProtoMsg(
+            proto=int(hdr.get("proto", 0)),
+            typ=str(hdr.get("typ") or ""),
+            sid=str(hdr.get("sid") or ""),
+            props=dict(props),
+            body=bytes(body),
+        )
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"malformed frame header: {e}")
 
 
 def pack_body(value: Any) -> bytes:

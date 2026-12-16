@@ -684,3 +684,132 @@ class TestRunLoop:
         except asyncio.CancelledError:
             pass
         assert len(attempts) >= 3 and session.connections >= 2
+
+
+# --------------------------------------------------------------------------- #
+# Audit fixes (review of PR #78)                                              #
+# --------------------------------------------------------------------------- #
+class TestAuditFixes:
+    def test_bad_line_counts_do_not_raise(self):
+        shell = make_shell()
+        assert "invalid number of lines" in shell.run("head -n foo /etc/hostname")
+        assert "invalid number of lines" in shell.run("tail -nabc /etc/hostname")
+        assert "invalid number of lines" in shell.run("journalctl -n x")
+        assert shell.run("head -n 1 /etc/hostname") == "automotive-abc\r\n"
+        assert not shell.exited
+
+    def test_mender_conf_is_valid_json(self):
+        import json
+
+        fs = build_device_fs("h", INVENTORY, "https://srv")
+        assert (
+            json.loads(fs.read("/etc/mender/mender.conf"))["ServerURL"] == "https://srv"
+        )
+
+    def test_decode_raises_value_error_for_bad_shapes(self):
+        for frame in (
+            {"hdr": {"proto": 1, "props": [1]}},
+            {"hdr": {"proto": "x"}},
+            {"hdr": {"proto": 1}, "body": 3},
+        ):
+            with pytest.raises(ValueError):
+                decode(pack_body(frame))
+
+    @pytest.mark.asyncio
+    async def test_malformed_bodies_get_error_replies(self, session):
+        (err,) = await session.handle(
+            ProtoMsg(PROTO_FILE_TRANSFER_V2, FT_GET, "f1", {}, pack_body(["/etc"]))
+        )
+        assert err.typ == FT_ERROR
+        (err,) = await session.handle(
+            ProtoMsg(PROTO_CONTROL, CTRL_OPEN, "s1", {}, pack_body({"versions": 1}))
+        )
+        assert err.typ == CTRL_ERROR
+
+    @pytest.mark.asyncio
+    async def test_upload_through_a_file_is_rejected(self, session):
+        put = pack_body({"path": "/etc/hostname/x.txt"})
+        (err,) = await session.handle(
+            ProtoMsg(PROTO_FILE_TRANSFER_V2, FT_PUT, "f2", {}, put)
+        )
+        assert err.typ == FT_ERROR and "not a directory" in unpack_body(err.body)["err"]
+        assert "f2" not in session.uploads
+
+    @pytest.mark.asyncio
+    async def test_upload_size_cap(self, session):
+        from mender_simulator.simulation.connect_session import MAX_UPLOAD_BYTES
+
+        put = pack_body({"path": "/data/huge", "size": MAX_UPLOAD_BYTES + 1})
+        (err,) = await session.handle(
+            ProtoMsg(PROTO_FILE_TRANSFER_V2, FT_PUT, "f3", {}, put)
+        )
+        assert "too large" in unpack_body(err.body)["err"]
+        put = pack_body({"path": "/data/huge2"})
+        await session.handle(ProtoMsg(PROTO_FILE_TRANSFER_V2, FT_PUT, "f4", {}, put))
+        session.uploads["f4"].buffer.extend(bytes(MAX_UPLOAD_BYTES))
+        (err,) = await session.handle(
+            ProtoMsg(
+                PROTO_FILE_TRANSFER_V2,
+                FT_CHUNK,
+                "f4",
+                {PROP_OFFSET: MAX_UPLOAD_BYTES},
+                b"x",
+            )
+        )
+        assert (
+            "too large" in unpack_body(err.body)["err"] and "f4" not in session.uploads
+        )
+
+    @pytest.mark.asyncio
+    async def test_handler_exception_does_not_kill_serve(self, session, monkeypatch):
+        import aiohttp
+
+        class Frame:
+            def __init__(self, type_, data=b""):
+                self.type, self.data = type_, data
+
+        class WS(FakeWS):
+            def __init__(self, frames):
+                super().__init__()
+                self.frames = frames
+
+            def __aiter__(self):
+                return self
+
+            async def __anext__(self):
+                if not self.frames:
+                    raise StopAsyncIteration
+                return self.frames.pop(0)
+
+        def boom(msg):
+            raise RuntimeError("kaboom")
+
+        monkeypatch.setattr(session, "_handle_control", boom)
+        ws = WS(
+            [
+                Frame(
+                    aiohttp.WSMsgType.BINARY,
+                    encode(ProtoMsg(PROTO_CONTROL, CTRL_PING, "x")),
+                ),
+                Frame(
+                    aiohttp.WSMsgType.BINARY,
+                    encode(ProtoMsg(PROTO_SHELL, SHELL_NEW, "s1")),
+                ),
+            ]
+        )
+        session.ws = ws
+        await session._serve(ws)
+        assert [m.typ for m in ws.sent] == [CTRL_ERROR, SHELL_NEW, SHELL_DATA]
+
+    @pytest.mark.asyncio
+    async def test_send_on_closed_ws_is_silent(self, session):
+        session.ws.closed = True
+        await session.send(ProtoMsg(PROTO_CONTROL, CTRL_PONG, "x"))
+        assert session.ws.sent == []
+
+    def test_shell_inventory_has_no_telemetry_side_effects(self):
+        sim = make_connect_simulator()
+        before = dict(sim.device.inventory_data)
+        inv = sim._shell_inventory()
+        assert inv["update_modules"] == ["rootfs-image"]
+        assert sim.device.inventory_data == before

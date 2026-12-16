@@ -68,7 +68,14 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
   Nuevo `client/deviceconnect.py` (codec msgpack con los ints de `props`
   como `int 64` fijo), `simulation/connect_session.py`; dependencia
   `msgpack`.
-  Pruebas: `pytest` (333 passed, 41 nuevos en
+  Auditoría posterior (`/code-review` + revisión manual): una excepción en
+  un handler (p. ej. `head -n foo`, upload a través de un archivo, body
+  que no es un map, `open` con `versions` inválido) ya no corta el
+  websocket: la shell responde un error, el file transfer devuelve
+  `error`, y el loop responde `error` de control y sigue; tope de 32 MiB
+  por upload; `send()` tolera un websocket que se cerró; `mender.conf`
+  virtual es JSON válido; el inventario de la shell no muta la telemetría.
+  Pruebas: `pytest` (342 passed, 50 nuevos en
   `tests/test_addons_troubleshoot.py`), `black --check src/ tests/`,
   `flake8 src/ tests/`; en vivo contra hosted.mender.io (2 `automotive` +
   1 `system_core`): los tres `connected`, sesión de terminal completa por

@@ -320,6 +320,11 @@ device.
 - El `new` que manda mender-cli no trae `sid`; el backend lo agrega
   siempre, así que el device puede confiar en `msg.sid` (y generar uno
   solo por robustez).
+- Robustez: cualquier excepción al manejar un frame (comando mal escrito,
+  body que no es un map, upload a través de un archivo) se contesta con
+  un error del protocolo y el websocket sigue abierto; si cayera el loop,
+  se perderían todas las sesiones de shell del device hasta la reconexión.
+  Los uploads tienen tope de 32 MiB (viven en memoria).
 - Un websocket por device: con `poll_interval` cortos y cientos de
   devices conviene `max_devices` o `industries` para no abrir cientos de
   conexiones en el tenant.

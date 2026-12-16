@@ -163,6 +163,10 @@ class FakeShell:
                 NotADirectoryError: "Not a directory",
             }[type(e)]
             return f"{cmd}: {e}: {kind}{CRLF}"
+        except ValueError as e:
+            return f"{cmd}: invalid argument: {e}{CRLF}"
+        except Exception as e:  # never let a typo reach the websocket loop
+            return f"{cmd}: error: {type(e).__name__}: {e}{CRLF}"
         return result
 
     def _lines(self, lines: List[str]) -> str:
@@ -366,17 +370,25 @@ class FakeShell:
         return self._lines([line for f in files for line in self._read(f)[-n:]])
 
     @staticmethod
-    def _n_and_files(args: List[str], default: int):
+    def _count(value: object, default: int) -> int:
+        try:
+            n = int(str(value))
+        except (TypeError, ValueError):
+            raise ValueError(f"invalid number of lines: '{value}'")
+        return max(0, n) if n else default
+
+    @classmethod
+    def _n_and_files(cls, args: List[str], default: int):
         n = default
         files: List[str] = []
         it = iter(args)
         for a in it:
             if a == "-n":
-                n = int(next(it, default))
+                n = cls._count(next(it, default), default)
             elif a.startswith("-n"):
-                n = int(a[2:])
+                n = cls._count(a[2:], default)
             elif a.startswith("-") and a[1:].isdigit():
-                n = int(a[1:])
+                n = cls._count(a[1:], default)
             else:
                 files.append(a)
         return n, files
@@ -434,9 +446,9 @@ class FakeShell:
             if a == "-u":
                 unit = next(it, unit).replace(".service", "")
             elif a == "-n":
-                n = int(next(it, n))
+                n = self._count(next(it, n), n)
             elif a.startswith("-n"):
-                n = int(a[2:])
+                n = self._count(a[2:], n)
         stamp = datetime.now(timezone.utc).strftime("%b %d %H:%M:%S")
         tag = f"{stamp} {self.hostname}"
         artifact = self.inventory.get("artifact_name", "unknown")

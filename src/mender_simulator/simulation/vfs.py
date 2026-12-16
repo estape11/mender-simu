@@ -194,7 +194,7 @@ def build_device_fs(
                 '  "TenantToken": "<redacted by mender-simulator>",',
                 '  "UpdatePollIntervalSeconds": 1800,',
                 '  "InventoryPollIntervalSeconds": 28800,',
-                '  "RetryPollIntervalSeconds": 300,',
+                '  "RetryPollIntervalSeconds": 300',
                 "}",
             ]
         ),

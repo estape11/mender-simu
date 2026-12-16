@@ -399,10 +399,7 @@ class DeviceSimulator:
             client=self.deviceconnect_client,
             token_getter=lambda: self.device.auth_token,
             fs_builder=self._build_vfs,
-            inventory_getter=lambda: {
-                **self.device.inventory_data,
-                **self._inventory_extras(),
-            },
+            inventory_getter=self._shell_inventory,
             components_getter=lambda: self.device.components_data,
             on_check_update=self.force_poll,
             on_send_inventory=self.force_poll,
@@ -413,13 +410,20 @@ class DeviceSimulator:
             ),
         )
 
+    def _shell_inventory(self) -> Dict[str, Any]:
+        """Inventory as the shell and VFS see it (no telemetry side effects)."""
+        return {
+            **self.device.inventory_data,
+            "update_modules": self._update_modules(),
+        }
+
     def _build_vfs(self) -> VirtualFS:
         """The device's virtual filesystem, from its current state."""
         return build_device_fs(
             hostname=str(
                 self.device.inventory_data.get("hostname", self.device.device_id)
             ),
-            inventory={**self.device.inventory_data, **self._inventory_extras()},
+            inventory=self._shell_inventory(),
             server_url=self.config.server.url,
             components=self.device.components_data or None,
             config_data=self.device.config_data if self._configure_enabled else None,

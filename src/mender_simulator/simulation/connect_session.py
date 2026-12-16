@@ -84,6 +84,8 @@ logger = logging.getLogger(__name__)
 
 #: Bytes per ``file_chunk`` (the backend caps frames at a few MiB).
 CHUNK_SIZE = 16 * 1024
+#: Largest upload kept in the virtual filesystem (uploads live in memory).
+MAX_UPLOAD_BYTES = 32 * 1024 * 1024
 #: Shell healthcheck, as in mender-connect (ping every 60 s, pong within 5 s).
 HEALTHCHECK_INTERVAL = 60
 HEALTHCHECK_TIMEOUT = 5
@@ -175,6 +177,9 @@ class ConnectSession:
                 await asyncio.sleep(backoff + random.uniform(0, backoff / 2))
                 backoff = min(backoff * 2, self.reconnect_max_s)
                 continue
+            if not self._running:
+                await ws.close()
+                break
             self.ws = ws
             self.connected = True
             self.connections += 1
@@ -227,7 +232,18 @@ class ConnectSession:
                 except ValueError as e:
                     logger.warning(f"Device {self.device_id} - mender-connect: {e}")
                     continue
-                await self.handle(msg)
+                try:
+                    await self.handle(msg)
+                except Exception as e:
+                    # One bad frame must not drop the websocket (and with it
+                    # every shell session of the device).
+                    logger.warning(
+                        f"Device {self.device_id} - mender-connect: error handling "
+                        f"{msg.typ!r} on proto {msg.proto}: {e}"
+                    )
+                    await self.send(
+                        self._control_error(msg, f"internal error: {e}", close=False)
+                    )
             elif frame.type in (
                 aiohttp.WSMsgType.CLOSE,
                 aiohttp.WSMsgType.CLOSING,
@@ -237,10 +253,16 @@ class ConnectSession:
                 break
 
     async def send(self, msg: ProtoMsg) -> None:
-        if self.ws is None:
+        ws = self.ws
+        if ws is None or getattr(ws, "closed", False):
             return
-        async with self._send_lock:
-            await self.ws.send_bytes(encode(msg))
+        try:
+            async with self._send_lock:
+                await ws.send_bytes(encode(msg))
+        except (aiohttp.ClientError, ConnectionError, RuntimeError) as e:
+            # The peer went away between the check and the write; the serve
+            # loop sees the close and reconnects.
+            logger.debug(f"Device {self.device_id} - mender-connect: send failed: {e}")
 
     # ------------------------------------------------------------ dispatch
     async def handle(self, msg: ProtoMsg) -> List[ProtoMsg]:
@@ -284,6 +306,8 @@ class ConnectSession:
             try:
                 versions = unpack_body(msg.body).get("versions") or []
             except Exception:
+                return [self._control_error(msg, "malformed handshake request", True)]
+            if not isinstance(versions, (list, tuple)):
                 return [self._control_error(msg, "malformed handshake request", True)]
             if PROTOCOL_VERSION not in versions:
                 return [
@@ -436,6 +460,14 @@ class ConnectSession:
 
     async def _shell_healthcheck(self, sid: str) -> None:
         """Ping the peer every 60 s; stop the shell when the pong is missing."""
+        try:
+            await self._shell_healthcheck_loop(sid)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # pragma: no cover - defensive
+            logger.debug(f"Device {self.device_id} - shell healthcheck {sid[:8]}: {e}")
+
+    async def _shell_healthcheck_loop(self, sid: str) -> None:
         while sid in self.shells:
             await asyncio.sleep(HEALTHCHECK_INTERVAL)
             session = self.shells.get(sid)
@@ -494,6 +526,8 @@ class ConnectSession:
                 params = unpack_body(msg.body) or {}
             except Exception:
                 return [self._ft_error(msg, "malformed request parameters")]
+            if not isinstance(params, dict):
+                return [self._ft_error(msg, "malformed request parameters")]
             raw_path = params.get("path")
             if not raw_path or not isinstance(raw_path, str):
                 return [
@@ -545,6 +579,16 @@ class ConnectSession:
                 return [self._ft_error(msg, f"{path} is a directory")]
             if path.startswith("/proc"):
                 return [self._ft_error(msg, f"open {path}: permission denied")]
+            parent = path.rsplit("/", 1)[0] or "/"
+            if self.fs.exists(parent) and not self.fs.is_dir(parent):
+                return [self._ft_error(msg, f"open {path}: not a directory")]
+            size = params.get("size")
+            if isinstance(size, int) and size > MAX_UPLOAD_BYTES:
+                return [
+                    self._ft_error(
+                        msg, f"file too large: {size} bytes (max {MAX_UPLOAD_BYTES})"
+                    )
+                ]
             mode = params.get("mode")
             self.uploads[msg.sid] = Upload(
                 proto=msg.proto,
@@ -564,10 +608,20 @@ class ConnectSession:
                 self.uploads.pop(msg.sid, None)
                 return [self._ft_error(msg, "unexpected file offset")]
             if msg.body:
+                if len(upload.buffer) + len(msg.body) > MAX_UPLOAD_BYTES:
+                    self.uploads.pop(msg.sid, None)
+                    return [
+                        self._ft_error(
+                            msg, f"file too large (max {MAX_UPLOAD_BYTES} bytes)"
+                        )
+                    ]
                 upload.buffer.extend(msg.body)
                 return []
             self.uploads.pop(msg.sid, None)
-            self.fs.write(upload.path, bytes(upload.buffer), upload.mode)
+            try:
+                self.fs.write(upload.path, bytes(upload.buffer), upload.mode)
+            except OSError as e:
+                return [self._ft_error(msg, f"open {upload.path}: {e}")]
             logger.info(
                 f"Device {self.device_id} - mender-connect: file upload {upload.path} "
                 f"({len(upload.buffer)} bytes)"
