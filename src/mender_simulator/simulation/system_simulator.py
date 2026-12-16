@@ -18,6 +18,11 @@ from ..client.deployments import Deployment, DeploymentState
 from ..db.database import DatabaseManager
 from ..db.models import Device, DeviceStatus, DeploymentStatus
 from ..utils.config import Config
+from .configure import (
+    CONFIGURE_UPDATE_MODULE,
+    CONFIGURE_VERSION_ATTR,
+    is_configuration_deployment,
+)
 from .device_simulator import DeviceSimulator
 from .profiles import IndustryProfile
 from .manifest import (
@@ -120,7 +125,7 @@ class SystemDeviceSimulator(DeviceSimulator):
         components = self.device.components_data
         extras: Dict[str, Any] = {
             "system_type": industry_cfg.system_type if industry_cfg else "",
-            "update_modules": UPDATE_MODULES,
+            "update_modules": self._update_modules(),
             "mission_status": self.mission_status,
             INSTALLED_MANIFEST_ATTR: self.device.inventory_data.get(
                 "artifact_name", ""
@@ -153,6 +158,16 @@ class SystemDeviceSimulator(DeviceSimulator):
             extras["rootfs-image.version"] = components[system_comp].get("version", "")
 
         return extras
+
+    def _update_modules(self) -> List[str]:
+        modules = list(UPDATE_MODULES)
+        if self._configure_enabled:
+            modules.append(CONFIGURE_UPDATE_MODULE)
+        return sorted(modules)
+
+    def _apply_configuration_provides(self, deployment: Deployment) -> None:
+        """Systems keep the manifest in artifact_name; only track the module."""
+        self.device.inventory_data[CONFIGURE_VERSION_ATTR] = deployment.artifact_name
 
     async def _submit_inventory(self, inventory: Dict[str, Any]) -> bool:
         """Send inventory via full replace (PUT), like the real client.
@@ -197,6 +212,7 @@ class SystemDeviceSimulator(DeviceSimulator):
             "system_type": industry_cfg.system_type if industry_cfg else "",
             INSTALLED_MANIFEST_ATTR: installed,
         }
+        device_provides.update(self._configuration_provides())
 
         return await self.deployments_client.check_for_deployment(
             self.device.auth_token, device_provides
@@ -204,6 +220,9 @@ class SystemDeviceSimulator(DeviceSimulator):
 
     async def _process_deployment(self, deployment: Deployment) -> None:
         """Process a manifest deployment component by component."""
+        if is_configuration_deployment(deployment):
+            await self._process_configuration_deployment(deployment)
+            return
         logger.info(
             f"Device {self.device.device_id} processing manifest deployment "
             f"{deployment.id} - {deployment.artifact_name}"

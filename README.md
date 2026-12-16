@@ -335,6 +335,24 @@ los demás se saltean.
 Protocolo completo, hallazgos verificados contra el servidor y guía de
 diseño: [`docs/orchestrator-simulation.md`](docs/orchestrator-simulation.md).
 
+### Add-ons (Configure, Monitor, Troubleshoot)
+
+Los devices simulados pueden hablar también con los add-ons de Hosted
+Mender; se activan por add-on en `simulator.addons` (apagados por defecto):
+
+```yaml
+simulator:
+  addons:
+    configure:
+      enabled: true          # reporta la configuración y acepta deployments
+      industries: [automotive]   # opcional: solo esas industrias
+```
+
+Configure está implementado (reporte de la configuración por perfil,
+deployments de configuración con success/rollback en devices estándar y
+systems); Monitor (#75) y Troubleshoot (#68) siguen. Diseño, protocolo y
+hallazgos: [`docs/addons-simulation.md`](docs/addons-simulation.md).
+
 ### Animaciones de demo
 
 `mender-simulator animate` genera la animación de una demo (HTML, 5 capítulos)

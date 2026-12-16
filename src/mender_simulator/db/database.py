@@ -45,6 +45,7 @@ class DatabaseManager:
                 auth_token TEXT,
                 inventory_data TEXT,
                 components_data TEXT,
+                config_data TEXT,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL,
                 last_poll TEXT
@@ -83,6 +84,12 @@ class DatabaseManager:
             )
             await self._connection.commit()
             logger.info("Migrated devices table: added components_data column")
+        if "config_data" not in columns:
+            await self._connection.execute(
+                "ALTER TABLE devices ADD COLUMN config_data TEXT"
+            )
+            await self._connection.commit()
+            logger.info("Migrated devices table: added config_data column")
 
     async def save_device(self, device: Device) -> None:
         """Insert or update a device in the database."""
@@ -94,11 +101,12 @@ class DatabaseManager:
             INSERT OR REPLACE INTO devices (
                 device_id, identity_data, rsa_private_key, rsa_public_key,
                 industry_profile, current_status, auth_token, inventory_data,
-                components_data, created_at, updated_at, last_poll
+                components_data, config_data, created_at, updated_at, last_poll
             ) VALUES (
                 :device_id, :identity_data, :rsa_private_key, :rsa_public_key,
                 :industry_profile, :current_status, :auth_token, :inventory_data,
-                :components_data, :created_at, :updated_at, :last_poll
+                :components_data, :config_data, :created_at, :updated_at,
+                :last_poll
             )
         """,
             data,

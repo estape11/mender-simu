@@ -22,6 +22,40 @@ class ServerConfig:
     personal_access_token: str = ""
 
 
+ADDON_NAMES = ("configure", "monitor", "troubleshoot")
+
+
+@dataclass
+class AddonConfig:
+    """One Mender add-on (Configure, Monitor, Troubleshoot) in the simulator.
+
+    ``industries`` restricts the add-on to those industry names; empty means
+    every enabled industry. ``options`` keeps the add-on specific keys.
+    """
+
+    enabled: bool = False
+    industries: list = field(default_factory=list)
+    options: Dict[str, Any] = field(default_factory=dict)
+
+    def applies_to(self, industry_name: str) -> bool:
+        """True when the add-on is active for ``industry_name``."""
+        if not self.enabled:
+            return False
+        return not self.industries or industry_name in self.industries
+
+
+@dataclass
+class AddonsConfig:
+    """The three add-ons, all off by default (see docs/addons-simulation.md)."""
+
+    configure: AddonConfig = field(default_factory=AddonConfig)
+    monitor: AddonConfig = field(default_factory=AddonConfig)
+    troubleshoot: AddonConfig = field(default_factory=AddonConfig)
+
+    def get(self, name: str) -> AddonConfig:
+        return getattr(self, name)
+
+
 @dataclass
 class SimulatorConfig:
     """Simulator settings."""
@@ -34,6 +68,7 @@ class SimulatorConfig:
     # {device_id, component_type, times=1, artifact_name=""}; see
     # docs/demo-atec-plan.md §4.3.
     fault_injection: list = field(default_factory=list)
+    addons: AddonsConfig = field(default_factory=AddonsConfig)
 
 
 VALID_TIERS = ("standard", "system", "micro")
@@ -117,6 +152,7 @@ def load_config(config_path: str = "config/config.yaml") -> Config:
         log_level=sim_data.get("log_level", "INFO"),
         database_path=sim_data.get("database_path", "devices.db"),
         fault_injection=sim_data.get("fault_injection") or [],
+        addons=_parse_addons(sim_data.get("addons") or {}),
     )
 
     # Parse industry profiles
@@ -170,6 +206,43 @@ def load_config(config_path: str = "config/config.yaml") -> Config:
     return config
 
 
+def _parse_addons(data: Any) -> AddonsConfig:
+    """Parse ``simulator.addons`` ({configure|monitor|troubleshoot: {...}})."""
+    if not isinstance(data, dict):
+        raise ValueError("simulator.addons must be a mapping")
+    unknown = sorted(set(data) - set(ADDON_NAMES))
+    if unknown:
+        raise ValueError(
+            f"simulator.addons: unknown add-on(s) {', '.join(unknown)} "
+            f"(valid: {', '.join(ADDON_NAMES)})"
+        )
+    addons = AddonsConfig()
+    for name in ADDON_NAMES:
+        entry = data.get(name)
+        if entry is None:
+            continue
+        if not isinstance(entry, dict):
+            raise ValueError(f"simulator.addons.{name} must be a mapping")
+        industries = entry.get("industries") or []
+        if not isinstance(industries, list) or not all(
+            isinstance(i, str) for i in industries
+        ):
+            raise ValueError(
+                f"simulator.addons.{name}.industries must be a list of names"
+            )
+        options = {k: v for k, v in entry.items() if k not in ("enabled", "industries")}
+        setattr(
+            addons,
+            name,
+            AddonConfig(
+                enabled=bool(entry.get("enabled", False)),
+                industries=list(industries),
+                options=options,
+            ),
+        )
+    return addons
+
+
 def _load_mender_conf() -> Dict[str, Any]:
     """Load fallback values from /etc/mender/mender.conf if it exists."""
     path = Path(MENDER_CONF_PATH)
@@ -210,6 +283,7 @@ def _validate_config(config: Config) -> None:
         raise ValueError("Success rate must be between 0 and 1")
 
     _validate_fault_injection(config.simulator.fault_injection)
+    _validate_addons(config)
 
     for industry in config.industries.values():
         if industry.tier not in VALID_TIERS:
@@ -256,6 +330,18 @@ def _validate_config(config: Config) -> None:
     enabled_industries = [i for i in config.industries.values() if i.enabled]
     if not enabled_industries:
         logger.warning("No industries are enabled")
+
+
+def _validate_addons(config: Config) -> None:
+    """Add-ons may only be restricted to industries that exist in the config."""
+    for name in ADDON_NAMES:
+        addon = config.simulator.addons.get(name)
+        missing = [i for i in addon.industries if i not in config.industries]
+        if missing:
+            raise ValueError(
+                f"simulator.addons.{name}.industries: unknown industry "
+                f"{', '.join(missing)}"
+            )
 
 
 def _validate_fault_injection(entries: list) -> None:

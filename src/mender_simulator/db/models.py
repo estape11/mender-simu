@@ -29,6 +29,9 @@ class Device:
     # System tier (Mender Orchestrator): {component_id: {component_type,
     # version, <extra attrs>}}. Empty for standard devices.
     components_data: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    # Configure add-on: the device configuration ({key: "value"}) as
+    # reported to deviceconfig. Empty when the add-on is off.
+    config_data: Dict[str, str] = field(default_factory=dict)
     created_at: datetime = field(default_factory=datetime.utcnow)
     updated_at: datetime = field(default_factory=datetime.utcnow)
     last_poll: Optional[datetime] = None
@@ -45,6 +48,7 @@ class Device:
             "auth_token": self.auth_token,
             "inventory_data": json.dumps(self.inventory_data),
             "components_data": json.dumps(self.components_data),
+            "config_data": json.dumps(self.config_data),
             "created_at": self.created_at.isoformat(),
             "updated_at": self.updated_at.isoformat(),
             "last_poll": self.last_poll.isoformat() if self.last_poll else None,
@@ -68,6 +72,9 @@ class Device:
                 json.loads(data["components_data"])
                 if data.get("components_data")
                 else {}
+            ),
+            config_data=(
+                json.loads(data["config_data"]) if data.get("config_data") else {}
             ),
             created_at=datetime.fromisoformat(data["created_at"]),
             updated_at=datetime.fromisoformat(data["updated_at"]),

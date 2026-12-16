@@ -15,6 +15,17 @@ simulator:
   log_file: "simulator.log"
   log_level: "INFO"
   database_path: "devices.db"
+  # Mender add-ons simulated by the devices (all off by default; see
+  # docs/addons-simulation.md). `industries` restricts an add-on to those
+  # industry names; omit it to apply to every enabled industry.
+  addons:
+    configure:
+      enabled: false        # report the device configuration and accept
+      # industries: [automotive]   # configuration deployments (Configure)
+    monitor:
+      enabled: false        # checks and alerts (Monitor) — see issue #75
+    troubleshoot:
+      enabled: false        # remote terminal / file transfer — see issue #68
 
 # Industry profiles with device groups
 industries:
