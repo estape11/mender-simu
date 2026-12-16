@@ -342,6 +342,44 @@ def _validate_addons(config: Config) -> None:
                 f"simulator.addons.{name}.industries: unknown industry "
                 f"{', '.join(missing)}"
             )
+    _validate_monitor_options(config.simulator.addons.monitor.options)
+
+
+def _validate_monitor_options(options: Dict[str, Any]) -> None:
+    """``incident_rate`` in [0, 1], ``recovery_polls`` >= 1, ``incidents`` list."""
+    rate = options.get("incident_rate", 0.0)
+    if (
+        isinstance(rate, bool)
+        or not isinstance(rate, (int, float))
+        or not 0 <= rate <= 1
+    ):
+        raise ValueError(
+            "simulator.addons.monitor.incident_rate must be between 0 and 1"
+        )
+    polls = options.get("recovery_polls", 1)
+    if isinstance(polls, bool) or not isinstance(polls, int) or polls < 1:
+        raise ValueError(
+            "simulator.addons.monitor.recovery_polls must be an integer >= 1"
+        )
+    incidents = options.get("incidents") or []
+    if not isinstance(incidents, list):
+        raise ValueError("simulator.addons.monitor.incidents must be a list")
+    for i, entry in enumerate(incidents):
+        if not isinstance(entry, dict):
+            raise ValueError(f"monitor.incidents[{i}]: each entry must be a mapping")
+        if not entry.get("device_id"):
+            raise ValueError(f"monitor.incidents[{i}]: device_id is required")
+        if not entry.get("check"):
+            raise ValueError(f"monitor.incidents[{i}]: check is required")
+        for key in ("after_polls", "recovery_polls", "times"):
+            value = entry.get(key)
+            if value is None:
+                continue
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(
+                    f"monitor.incidents[{i}]: {key} must be an integer >= 1 "
+                    f"(got {value!r})"
+                )
 
 
 def _validate_fault_injection(entries: list) -> None:

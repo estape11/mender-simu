@@ -32,7 +32,7 @@ Dos clases de dispositivo:
 python3 -m venv venv && source venv/bin/activate
 pip install -e .                 # instala runtime + herramientas de dev
 
-pytest                           # correr tests (262, todos deben pasar)
+pytest                           # correr tests (292, todos deben pasar)
 pytest --cov --cov-report=term-missing   # cobertura; gate: fail_under=55 (ver pyproject)
 black --check src/ tests/        # formato (gate de CI)
 flake8 src/ tests/               # lint (gate de CI)
@@ -83,7 +83,10 @@ verde; sin verde no se mergea. Dependencias con cotas superiores en
   `simulation/configure.py` (reporte de la configuración por JWT, deployments
   de configuración detectados por la URI `/download/configuration/` y el
   `type-info` `mender-configure`, config persistida en `devices.config_data`).
-  Monitor (#75) y Troubleshoot / mender-connect (#68) pendientes.
+  Monitor = `client/devicemonitor.py` + `simulation/monitor.py` (checks por
+  perfil publicados una vez por JWT, `MonitorEngine` con incidentes al azar
+  o programados; hosted guarda los checks por tenant, no por device).
+  Troubleshoot / mender-connect (#68) pendiente.
 - `animate/` — `mender-simulator animate -c <config> -s <escenario> -o <html>`:
   genera la animación de demo desde la config del simulador + un YAML de
   escenario (`docs/animations/`); `engine.js` + `story.js` + `scene.py`.

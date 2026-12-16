@@ -23,7 +23,11 @@ simulator:
       enabled: false        # report the device configuration and accept
       # industries: [automotive]   # configuration deployments (Configure)
     monitor:
-      enabled: false        # checks and alerts (Monitor) — see issue #75
+      enabled: false        # checks per profile + CRITICAL/OK alerts (Monitor)
+      # incident_rate: 0.01     # random incident probability per poll and check
+      # recovery_polls: 3       # polls in CRITICAL before the OK alert
+      # incidents:              # scheduled incidents for demos
+      #   - {device_id: "UAS-0142", check: flight-controller, after_polls: 2}
     troubleshoot:
       enabled: false        # remote terminal / file transfer — see issue #68
 

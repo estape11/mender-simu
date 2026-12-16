@@ -16,6 +16,7 @@ from ..client.auth import AuthClient
 from ..client.inventory import InventoryClient
 from ..client.deployments import DeploymentsClient, DeploymentState, Deployment
 from ..client.deviceconfig import DeviceConfigClient
+from ..client.devicemonitor import DeviceMonitorClient
 from ..client.preauth import PreauthClient
 from ..client.exceptions import AuthenticationError
 from ..utils.config import Config
@@ -27,6 +28,12 @@ from .configure import (
     initial_configuration,
     is_configuration_deployment,
     parse_configuration_artifact,
+)
+from .monitor import (
+    DEFAULT_INCIDENT_RATE,
+    DEFAULT_RECOVERY_POLLS,
+    MonitorEngine,
+    checks_for_profile,
 )
 from .profiles import IndustryProfile
 
@@ -101,6 +108,35 @@ class DeviceSimulator:
         # configuration) changes.
         self._config_reported_token: Optional[str] = None
 
+        # Monitor add-on: checks per profile and incidents (random or
+        # scheduled in simulator.addons.monitor.incidents for this device).
+        monitor_cfg = config.simulator.addons.monitor
+        self._monitor_enabled = monitor_cfg.applies_to(device.industry_profile)
+        self.devicemonitor_client: Optional[DeviceMonitorClient] = (
+            DeviceMonitorClient(config.server.url, session=self._session)
+            if self._monitor_enabled
+            else None
+        )
+        self._monitor: Optional[MonitorEngine] = (
+            MonitorEngine(
+                checks_for_profile(profile.profile_key),
+                incident_rate=float(
+                    monitor_cfg.options.get("incident_rate", DEFAULT_INCIDENT_RATE)
+                ),
+                recovery_polls=int(
+                    monitor_cfg.options.get("recovery_polls", DEFAULT_RECOVERY_POLLS)
+                ),
+                scheduled=[
+                    entry
+                    for entry in (monitor_cfg.options.get("incidents") or [])
+                    if self._targets_me(entry.get("device_id", ""))
+                ],
+            )
+            if self._monitor_enabled
+            else None
+        )
+        self._monitor_config_token: Optional[str] = None
+
         self._running = False
         self._current_deployment: Optional[Deployment] = None
         self._force_poll_event = asyncio.Event()
@@ -126,6 +162,9 @@ class DeviceSimulator:
             if self.deviceconfig_client:
                 self.deviceconfig_client._session = self._session
                 self.deviceconfig_client._owns_session = False
+            if self.devicemonitor_client:
+                self.devicemonitor_client._session = self._session
+                self.devicemonitor_client._owns_session = False
 
         try:
             # Initial authentication
@@ -177,6 +216,8 @@ class DeviceSimulator:
             await self.deployments_client.close()
             if self.deviceconfig_client:
                 await self.deviceconfig_client.close()
+            if self.devicemonitor_client:
+                await self.devicemonitor_client.close()
 
     async def _authenticate(self) -> bool:
         """Authenticate device with Mender server.
@@ -251,6 +292,9 @@ class DeviceSimulator:
             # Configure add-on: report the configuration (once per JWT)
             await self._report_configuration()
 
+            # Monitor add-on: publish the checks (once per JWT) and alerts
+            await self._monitor_tick()
+
             # Check for deployments
             deployment = await self._check_deployment()
             if deployment:
@@ -298,6 +342,42 @@ class DeviceSimulator:
         if self._configure_enabled:
             modules.append(CONFIGURE_UPDATE_MODULE)
         return sorted(modules)
+
+    def _targets_me(self, device_id: str) -> bool:
+        """True if ``device_id`` names this device (internal id or identity)."""
+        return device_id == self.device.device_id or device_id in set(
+            self.device.identity_data.values()
+        )
+
+    # ------------------------------------------------------------------ #
+    # Monitor add-on                                                     #
+    # ------------------------------------------------------------------ #
+    async def _monitor_tick(self) -> List[Dict[str, Any]]:
+        """One poll of the Monitor add-on: config once per JWT, then alerts."""
+        if not self._monitor or not self.devicemonitor_client:
+            return []
+        if not self.device.auth_token:
+            return []
+        token = self.device.auth_token
+        if self._monitor_config_token != token:
+            if await self.devicemonitor_client.send_config(
+                token, self._monitor.config_payload()
+            ):
+                self._monitor_config_token = token
+                logger.info(
+                    f"Device {self.device.device_id} - monitor checks published "
+                    f"({len(self._monitor.checks)})"
+                )
+        alerts = self._monitor.tick()
+        if alerts:
+            sent = await self.devicemonitor_client.send_alerts(token, alerts)
+            for alert in alerts:
+                logger.log(
+                    logging.WARNING if alert["level"] == "CRITICAL" else logging.INFO,
+                    f"Device {self.device.device_id} - monitor {alert['level']}: "
+                    f"{alert['name']}" + ("" if sent else " (send failed)"),
+                )
+        return alerts
 
     # ------------------------------------------------------------------ #
     # Configure add-on                                                   #
