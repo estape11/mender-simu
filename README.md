@@ -349,10 +349,12 @@ simulator:
 ```
 
 Configure (reporte de la configuración por perfil, deployments de
-configuración con success/rollback en devices estándar y systems) y
+configuración con success/rollback en devices estándar y systems),
 Monitor (checks por perfil, alertas CRITICAL/OK al azar con
-`incident_rate` o programadas con `incidents`) están implementados;
-Troubleshoot (#68) sigue. Diseño, protocolo y hallazgos:
+`incident_rate` o programadas con `incidents`) y Troubleshoot
+(mender-connect: terminal remota con una shell falsa que responde con
+datos del inventario, file transfer sobre un filesystem virtual,
+`max_devices` para acotar los websockets). Diseño, protocolo y hallazgos:
 [`docs/addons-simulation.md`](docs/addons-simulation.md).
 
 ### Animaciones de demo

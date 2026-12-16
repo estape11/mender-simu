@@ -2,7 +2,8 @@
 
 > Plan y diseño para que los devices simulados también hablen con los tres
 > add-ons de Hosted Mender. Cada add-on entra en su propio PR: Configure
-> (#74, §2), Monitor (#75, §3) y Troubleshoot / mender-connect (#68, §4). Todo lo marcado como *verificado* se probó contra
+> (#74, §2), Monitor (#75, §3) y Troubleshoot / mender-connect (#68, §4).
+> Los tres están implementados y verificados contra hosted.mender.io. Todo lo marcado como *verificado* se probó contra
 > hosted.mender.io (tenant enterprise con los tres add-ons habilitados) el
 > 16-dic-2026.
 
@@ -213,16 +214,117 @@ con `subject`, `details` y timestamps correctos, y en la pestaña
 - Un 429 no borra la config guardada; tampoco la borran las alertas, el
   `PUT` de deviceconfig, el inventario ni una re-autenticación.
 
-## 4. Troubleshoot / mender-connect (plan, #68)
+## 4. Troubleshoot / mender-connect (verificado)
 
-- Websocket a `/api/devices/v1/deviceconnect/connect` con el JWT del device;
-  mensajes msgpack `{hdr: {proto, typ, sid, props}, body}`. Protocolos:
-  control (`open`/`accept`/`ping`/`pong`/`close`), shell (`new`, `shell`
-  con los bytes crudos de la pty, `resize`, `stop`, health `ping`/`pong`
-  con `status`), file transfer (`stat`, `get_file` → `file_info` +
-  `file_chunk` con `offset` y chunk vacío de EOF, `put_file`, `ack`),
-  menderclient (`check-update`, `send-inventory`) y port forward (se
-  responde `error`).
-- Shell **falsa**: un intérprete de comandos fijo que hace eco de las teclas
-  y responde con datos del inventario del device; nunca un shell real del
-  host. File transfer sobre un filesystem virtual por device.
+### 4.1 Protocolo real
+
+- El device abre un websocket a `/api/devices/v1/deviceconnect/connect`
+  con el JWT del device y el subprotocolo `protomsg/msgpack`; el backend
+  lo marca `connected` (`GET /api/management/v1/deviceconnect/devices/{id}`),
+  que es lo que habilita la pestaña *Troubleshoot*. El backend manda pings
+  websocket cada 30 s y espera el pong en 60 s (aiohttp los contesta solo).
+- Cada frame es un `ProtoMsg` msgpack: `{hdr: {proto, typ, sid, props},
+  body}`. `proto`: shell (1), file transfer (2 / v2 = 0x102), port forward
+  (3 / 0x103), mender client (4), control (0xFFFF). El backend asigna el
+  `sid` de cada sesión y agrega `user_id` a los props; descarta los frames
+  del device con un `sid` que no conoce.
+- **Shell**: `new` (props `terminal_width` / `terminal_height`) →
+  respuesta `new` con `status: 1` y body `Shell started`, luego la salida
+  de la pty como mensajes `shell` (bytes crudos; el device hace eco de lo
+  tecleado). `resize`, `stop` (el backend lo manda al cerrar la UI o
+  mender-cli; el device responde `stop`). Healthcheck: el device manda
+  `ping` con `status: 3` y `timeout` cada 60 s y espera `pong`.
+- **Control**: `open {versions:[1]}` → `accept {version:1, protocols:[…]}`
+  (el backend lo hace antes de cada transferencia de archivos y elige
+  file transfer v2 si el device lo lista), `ping` / `pong`, `close`,
+  `error`.
+- **File transfer v2** (el backend es el cliente, desde los endpoints
+  `GET .../download?path=` y `PUT .../upload` de management): `stat` →
+  `file_info` (`path, size, uid, gid, mode, modtime`); `get_file` →
+  `file_chunk` con `offset` y un chunk vacío al final, sin acks;
+  `put_file` + `file_chunk`s + chunk vacío → **un único** `ack` al final
+  (un `ack` antes lo cierra como completo).
+- **Mender client**: `check-update` y `send-inventory` (botones de la UI)
+  → respuesta con `status: 1`. **Port forward**: el simulador responde
+  `error`.
+
+### 4.2 Qué hace el simulador
+
+```yaml
+simulator:
+  addons:
+    troubleshoot:
+      enabled: true
+      industries: [automotive]   # opcional
+      max_devices: 25            # websockets abiertos como máximo (default 25)
+      max_shells: 1              # sesiones de shell simultáneas por device
+      file_transfer: true        # publicar file transfer v2 en el accept
+      reconnect_max_s: 300       # tope del backoff de reconexión
+```
+
+- `client/deviceconnect.py`: websocket + codec. **Los props enteros se
+  codifican como `int 64` de ancho fijo** (ver §4.4).
+- `simulation/connect_session.py`: loop de conexión con backoff
+  exponencial (1 s → `reconnect_max_s`, se resetea tras 60 s conectado) y
+  los handlers de cada protocolo; `handle()` devuelve las respuestas, así
+  se testea con un websocket falso.
+- `simulation/shell.py`: **shell falsa**, un intérprete fijo que hace eco
+  de las teclas, maneja Enter / Backspace / Ctrl-C / Ctrl-D / Ctrl-L y
+  responde `help`, `ls`, `cat`, `grep`, `cd`, `uname`, `uptime`, `df`,
+  `free`, `ip a`, `ps`, `systemctl status`, `journalctl -u`,
+  `mender-update show-artifact | show-provides | check-update |
+  send-inventory` (los dos últimos disparan un poll real) y
+  `mender-orchestrator show` (componentes del System). Nunca ejecuta nada
+  en el host.
+- `simulation/vfs.py`: filesystem virtual por device generado del
+  inventario (`/etc/mender/mender.conf` con el tenant token **redactado**,
+  `/etc/os-release`, `/var/lib/mender/device_type`, `artifact_info`,
+  `/proc/*`, `/var/log/mender-updated.log`, `device-config.json` si
+  Configure está activo, los checks de Monitor, los componentes del
+  System). Los uploads quedan en memoria mientras corre el simulador.
+- `FleetOrchestrator` aplica `max_devices`: los primeros N devices
+  elegibles abren el websocket, el resto no (para no abrir cientos de
+  conexiones por defecto).
+
+### 4.3 Cómo probarlo
+
+```bash
+python -m mender_simulator -c config/config.addons.local.yaml   # troubleshoot.enabled: true
+curl -s -H "Authorization: Bearer $JWT" \
+  https://hosted.mender.io/api/management/v1/deviceconnect/devices/$DEV | jq .status
+mender-cli terminal $DEV                      # o UI → device → Troubleshoot
+curl -s -H "Authorization: Bearer $JWT" \
+  "https://hosted.mender.io/api/management/v1/deviceconnect/devices/$DEV/download?path=/etc/mender/mender.conf"
+curl -s -X PUT -H "Authorization: Bearer $JWT" -F path=/data/x.txt -F mode=420 -F file=@x.txt \
+  https://hosted.mender.io/api/management/v1/deviceconnect/devices/$DEV/upload
+```
+
+Verificado el 16-dic-2026 con 2 `automotive` + 1 `system_core`: los tres
+`connected` un segundo después de autenticar; sesión de terminal por el
+websocket de management (`new` → `Shell started` + banner, `uname -a`,
+`mender-update show-artifact`, `cat /etc/mender/mender.conf`, comando
+inexistente, `stop`); download 200 con headers `x-men-file-*`, upload 201
+y relectura del archivo subido, path inexistente → 400 con el error del
+device.
+
+### 4.4 Hallazgos
+
+- **Los ints de `props` tienen que ir como `int 64` (0xd3)**: el backend
+  hace `props["offset"].(int64)` y mender-cli `props["status"].(int64)`.
+  El encoder de Go (vmihailenco/msgpack) nunca compacta los int64, pero
+  msgpack-python empaqueta `0` como fixint, que Go decodifica como `int8`
+  y la aserción falla: el download devolvía 500 ("unexpected file offset")
+  aunque el `stat` funcionaba (sus campos van a un struct tipado).
+- Con file transfer v2 el `ack` al `put_file` del protocolo v1 rompe el
+  upload: el backend toma el primer `ack` como fin de la transferencia.
+- El `new` que manda mender-cli no trae `sid`; el backend lo agrega
+  siempre, así que el device puede confiar en `msg.sid` (y generar uno
+  solo por robustez).
+- Robustez: cualquier excepción al manejar un frame (comando mal escrito,
+  body que no es un map, upload a través de un archivo) se contesta con
+  un error del protocolo y el websocket sigue abierto; si cayera el loop,
+  se perderían todas las sesiones de shell del device hasta la reconexión.
+  Los uploads tienen tope de 32 MiB (viven en memoria).
+- Un websocket por device: con `poll_interval` cortos y cientos de
+  devices conviene `max_devices` o `industries` para no abrir cientos de
+  conexiones en el tenant.

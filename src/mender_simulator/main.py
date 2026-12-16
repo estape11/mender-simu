@@ -23,6 +23,7 @@ from .utils.crypto import generate_rsa_keypair
 from .simulation.profiles import IndustryProfile
 from .simulation.device_simulator import DeviceSimulator
 from .simulation.system_simulator import SystemDeviceSimulator
+from .simulation.connect_session import DEFAULT_MAX_DEVICES
 from .client.auth import AuthClient
 from .client.inventory import InventoryClient
 from .client.preauth import PreauthClient
@@ -131,6 +132,8 @@ class FleetOrchestrator:
         # Load or create devices
         await self._initialize_devices()
 
+        self._apply_connect_cap()
+
         # Start all simulators
         logger.info(f"Starting {len(self.simulators)} device simulators...")
         for simulator in self.simulators:
@@ -140,6 +143,20 @@ class FleetOrchestrator:
 
         # Wait for shutdown signal
         await self._shutdown_event.wait()
+
+    def _apply_connect_cap(self) -> None:
+        """Keep at most ``addons.troubleshoot.max_devices`` websockets open."""
+        addon = self.config.simulator.addons.troubleshoot
+        if not addon.enabled:
+            return
+        cap = int(addon.options.get("max_devices", DEFAULT_MAX_DEVICES))
+        enabled = [s for s in self.simulators if s.connect_enabled]
+        for simulator in enabled[cap:]:
+            simulator.connect_enabled = False
+        logger.info(
+            f"Troubleshoot add-on: mender-connect on {min(len(enabled), cap)} "
+            f"of {len(enabled)} eligible devices (max_devices={cap})"
+        )
 
     async def stop(self) -> None:
         """Gracefully stop all simulators."""

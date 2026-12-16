@@ -51,6 +51,42 @@ La fuente de verdad de la versión es el archivo `VERSION` en la raíz.
 
 ### Added
 
+- Add-on **Troubleshoot** simulado (#68): con `simulator.addons.troubleshoot`
+  cada device mantiene el websocket de mender-connect
+  (`/api/devices/v1/deviceconnect/connect`, subprotocolo `protomsg/msgpack`,
+  reconexión con backoff exponencial) y aparece `connected` en la UI.
+  Terminal remota con una **shell falsa** (`simulation/shell.py`: eco de
+  teclas, Enter / Backspace / Ctrl-C / Ctrl-D / Ctrl-L, comandos `ls`,
+  `cat`, `grep`, `uname`, `df`, `free`, `ps`, `systemctl status`,
+  `journalctl`, `mender-update show-artifact|show-provides|check-update|
+  send-inventory`, `mender-orchestrator show`; nunca un shell real), file
+  transfer v2 sobre un filesystem virtual por device (`simulation/vfs.py`,
+  `/etc/mender/mender.conf` con el tenant token redactado, uploads en
+  memoria), `check-update` / `send-inventory` disparan un poll, port
+  forward responde error. Opciones `max_devices` (aplicado por el
+  orquestador), `max_shells`, `file_transfer`, `reconnect_max_s`.
+  Nuevo `client/deviceconnect.py` (codec msgpack con los ints de `props`
+  como `int 64` fijo), `simulation/connect_session.py`; dependencia
+  `msgpack`.
+  Auditoría posterior (`/code-review` + revisión manual): una excepción en
+  un handler (p. ej. `head -n foo`, upload a través de un archivo, body
+  que no es un map, `open` con `versions` inválido) ya no corta el
+  websocket: la shell responde un error, el file transfer devuelve
+  `error`, y el loop responde `error` de control y sigue; tope de 32 MiB
+  por upload; `send()` tolera un websocket que se cerró; `mender.conf`
+  virtual es JSON válido; el inventario de la shell no muta la telemetría.
+  Pruebas: `pytest` (342 passed, 50 nuevos en
+  `tests/test_addons_troubleshoot.py`), `black --check src/ tests/`,
+  `flake8 src/ tests/`; en vivo contra hosted.mender.io (2 `automotive` +
+  1 `system_core`): los tres `connected`, sesión de terminal completa por
+  el websocket de management (`new`, comandos, `stop`), download 200 con
+  headers `x-men-file-*`, upload 201 y relectura, path inexistente → 400.
+  Hallazgos: el backend hace `props["offset"].(int64)` y mender-cli
+  `props["status"].(int64)`; msgpack-python empaqueta los ints chicos como
+  fixint (Go los lee como `int8`) y el download devolvía 500 hasta
+  codificarlos como int64; con file transfer v2 el backend toma el primer
+  `ack` como fin del upload (no se debe ackear el `put_file`); el `new`
+  de mender-cli no trae `sid`, el backend lo asigna.
 - Add-on **Monitor** simulado (#75): con `simulator.addons.monitor` los
   devices publican sus checks (`POST /api/devices/v1/devicemonitor/config`,
   una vez por JWT): dos comunes (`mender-connect` service,

@@ -343,6 +343,28 @@ def _validate_addons(config: Config) -> None:
                 f"{', '.join(missing)}"
             )
     _validate_monitor_options(config.simulator.addons.monitor.options)
+    _validate_troubleshoot_options(config.simulator.addons.troubleshoot.options)
+
+
+def _validate_troubleshoot_options(options: Dict[str, Any]) -> None:
+    """``max_devices`` / ``max_shells`` >= 1, ``reconnect_max_s`` > 0, bool flag."""
+    for key in ("max_devices", "max_shells"):
+        value = options.get(key, 1)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(
+                f"simulator.addons.troubleshoot.{key} must be an integer >= 1"
+            )
+    reconnect = options.get("reconnect_max_s", 1)
+    if (
+        isinstance(reconnect, bool)
+        or not isinstance(reconnect, (int, float))
+        or reconnect <= 0
+    ):
+        raise ValueError(
+            "simulator.addons.troubleshoot.reconnect_max_s must be a number > 0"
+        )
+    if not isinstance(options.get("file_transfer", True), bool):
+        raise ValueError("simulator.addons.troubleshoot.file_transfer must be a bool")
 
 
 def _validate_monitor_options(options: Dict[str, Any]) -> None:
