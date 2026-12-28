@@ -15,10 +15,19 @@ from ..client.base import DEFAULT_TIMEOUT
 from ..client.auth import AuthClient
 from ..client.inventory import InventoryClient
 from ..client.deployments import DeploymentsClient, DeploymentState, Deployment
+from ..client.deviceconfig import DeviceConfigClient
 from ..client.preauth import PreauthClient
 from ..client.exceptions import AuthenticationError
 from ..utils.config import Config
 from .. import __version__
+from .configure import (
+    CONFIGURE_UPDATE_MODULE,
+    CONFIGURE_VERSION_ATTR,
+    ConfigurationError,
+    initial_configuration,
+    is_configuration_deployment,
+    parse_configuration_artifact,
+)
 from .profiles import IndustryProfile
 
 #: Relative jitter applied to every wait between polls (+/-10%), so that
@@ -77,6 +86,21 @@ class DeviceSimulator:
             else None
         )
 
+        # Configure add-on: report the device configuration and accept
+        # configuration deployments (see docs/addons-simulation.md).
+        self._configure_enabled = config.simulator.addons.configure.applies_to(
+            device.industry_profile
+        )
+        self.deviceconfig_client: Optional[DeviceConfigClient] = (
+            DeviceConfigClient(config.server.url, session=self._session)
+            if self._configure_enabled
+            else None
+        )
+        # JWT under which the configuration was last reported: like the real
+        # inventory script, report again only when the token (or the
+        # configuration) changes.
+        self._config_reported_token: Optional[str] = None
+
         self._running = False
         self._current_deployment: Optional[Deployment] = None
         self._force_poll_event = asyncio.Event()
@@ -99,6 +123,9 @@ class DeviceSimulator:
             if self._preauth_client:
                 self._preauth_client._session = self._session
                 self._preauth_client._owns_session = False
+            if self.deviceconfig_client:
+                self.deviceconfig_client._session = self._session
+                self.deviceconfig_client._owns_session = False
 
         try:
             # Initial authentication
@@ -148,6 +175,8 @@ class DeviceSimulator:
             await self.auth_client.close()
             await self.inventory_client.close()
             await self.deployments_client.close()
+            if self.deviceconfig_client:
+                await self.deviceconfig_client.close()
 
     async def _authenticate(self) -> bool:
         """Authenticate device with Mender server.
@@ -219,6 +248,9 @@ class DeviceSimulator:
             # Send inventory update
             await self._update_inventory()
 
+            # Configure add-on: report the configuration (once per JWT)
+            await self._report_configuration()
+
             # Check for deployments
             deployment = await self._check_deployment()
             if deployment:
@@ -258,7 +290,165 @@ class DeviceSimulator:
 
     def _inventory_extras(self) -> Dict[str, Any]:
         """Extra inventory attributes merged on every poll (hook for subclasses)."""
-        return {}
+        return {"update_modules": self._update_modules()}
+
+    def _update_modules(self) -> List[str]:
+        """Update modules this device advertises (``update_modules``)."""
+        modules = ["rootfs-image"]
+        if self._configure_enabled:
+            modules.append(CONFIGURE_UPDATE_MODULE)
+        return sorted(modules)
+
+    # ------------------------------------------------------------------ #
+    # Configure add-on                                                   #
+    # ------------------------------------------------------------------ #
+    def _ensure_initial_configuration(self) -> bool:
+        """Seed ``config_data`` from the profile; True if it was created."""
+        if self.device.config_data:
+            return False
+        industry_cfg = self.config.industries.get(self.device.industry_profile)
+        if industry_cfg is None:
+            return False
+        self.device.config_data = initial_configuration(
+            industry_cfg, self.profile.profile_key, self.config.server.poll_interval
+        )
+        return True
+
+    async def _report_configuration(self, force: bool = False) -> bool:
+        """Report the device configuration to deviceconfig (Configure add-on).
+
+        Reports when the add-on is on and the configuration has not been
+        reported under the current JWT yet (or ``force``), mirroring the
+        checksum logic of the real inventory script.
+        """
+        if not self.deviceconfig_client or not self.device.auth_token:
+            return False
+        if self._ensure_initial_configuration():
+            await self.db.save_device(self.device)
+        if not force and self._config_reported_token == self.device.auth_token:
+            return False
+        ok = await self.deviceconfig_client.report_configuration(
+            self.device.auth_token, self.device.config_data
+        )
+        if ok:
+            self._config_reported_token = self.device.auth_token
+            logger.info(
+                f"Device {self.device.device_id} - configuration reported "
+                f"({len(self.device.config_data)} keys)"
+            )
+        return ok
+
+    def _configuration_provides(self) -> Dict[str, str]:
+        """Provides to declare in deployments/next for the Configure add-on."""
+        version = self.device.inventory_data.get(CONFIGURE_VERSION_ATTR)
+        return {CONFIGURE_VERSION_ATTR: version} if version else {}
+
+    def _apply_configuration_provides(self, deployment: Deployment) -> None:
+        """Record a successful configuration install in the inventory.
+
+        Like the real client: the installed artifact becomes the current
+        ``artifact_name`` and the module's provides key tracks it.
+        """
+        self.device.inventory_data["artifact_name"] = deployment.artifact_name
+        self.device.inventory_data[CONFIGURE_VERSION_ATTR] = deployment.artifact_name
+
+    async def _process_configuration_deployment(self, deployment: Deployment) -> None:
+        """Process a server-generated configuration deployment.
+
+        downloading (fetch + parse the ``mender-configure`` header) →
+        installing → success (apply + report) or failure (rollback: the
+        configuration does not change). No reboot: the module answers
+        ``NeedsArtifactReboot: No``.
+        """
+        logger.info(
+            f"Device {self.device.device_id} processing configuration "
+            f"deployment {deployment.id} - {deployment.artifact_name}"
+        )
+        self._current_deployment = deployment
+        self.device.current_status = DeviceStatus.UPDATING
+        await self.db.update_device_status(self.device.device_id, DeviceStatus.UPDATING)
+
+        status = DeploymentStatus(
+            device_id=self.device.device_id,
+            deployment_id=deployment.id,
+            artifact_name=deployment.artifact_name,
+            status="downloading",
+        )
+        await self.db.save_deployment_status(status)
+        will_succeed = random.random() < self.config.simulator.success_rate
+
+        try:
+            new_config = await self._stage_download_configuration(deployment, status)
+            await self._stage_installing(deployment, status)
+            if will_succeed:
+                await self._stage_configuration_success(deployment, status, new_config)
+            else:
+                await self._stage_failure(
+                    deployment,
+                    status,
+                    "mender-configure: apply-device-config.d script returned "
+                    "exit code 1; previous configuration restored",
+                )
+        except Exception as e:
+            logger.error(f"Configuration deployment error: {e}")
+            await self._stage_failure(deployment, status, str(e))
+        finally:
+            self._current_deployment = None
+            self.device.current_status = DeviceStatus.IDLE
+            await self.db.update_device_status(self.device.device_id, DeviceStatus.IDLE)
+
+    async def _stage_download_configuration(
+        self, deployment: Deployment, status: DeploymentStatus
+    ) -> Dict[str, str]:
+        """Fetch the configuration artifact and read the configuration."""
+        logger.info(
+            f"Device {self.device.device_id} - DOWNLOADING configuration "
+            f"{deployment.artifact_name}"
+        )
+        await self.deployments_client.update_deployment_status(
+            self.device.auth_token, deployment.id, DeploymentState.DOWNLOADING
+        )
+        artifact = await self.deployments_client.fetch_artifact(deployment.artifact_uri)
+        if artifact is None:
+            raise RuntimeError(
+                f"configuration artifact download failed ({deployment.artifact_name})"
+            )
+        try:
+            new_config = parse_configuration_artifact(artifact)
+        except ConfigurationError as e:
+            raise RuntimeError(
+                f"invalid configuration artifact {deployment.artifact_name}: {e}"
+            )
+        status.progress = 100
+        await self.db.save_deployment_status(status)
+        return new_config
+
+    async def _stage_configuration_success(
+        self,
+        deployment: Deployment,
+        status: DeploymentStatus,
+        new_config: Dict[str, str],
+    ) -> None:
+        """Apply the configuration, report SUCCESS and re-report the config."""
+        logger.info(
+            f"Device {self.device.device_id} - SUCCESS - configuration "
+            f"{deployment.artifact_name} applied ({len(new_config)} keys)"
+        )
+        await self.deployments_client.update_deployment_status(
+            self.device.auth_token, deployment.id, DeploymentState.SUCCESS
+        )
+        status.status = "success"
+        status.completed_at = datetime.utcnow()
+        await self.db.save_deployment_status(status)
+
+        self.device.config_data = new_config
+        self._apply_configuration_provides(deployment)
+        await self.db.save_device(self.device)
+
+        await self._submit_inventory(
+            {**self.device.inventory_data, **self._inventory_extras()}
+        )
+        await self._report_configuration(force=True)
 
     async def _check_deployment(self) -> Optional[Deployment]:
         """Check for pending deployments."""
@@ -272,6 +462,7 @@ class DeviceSimulator:
         checksum = self.device.inventory_data.get("rootfs-image.checksum")
         if checksum:
             device_provides["rootfs-image.checksum"] = checksum
+        device_provides.update(self._configuration_provides())
 
         return await self.deployments_client.check_for_deployment(
             self.device.auth_token, device_provides
@@ -279,6 +470,9 @@ class DeviceSimulator:
 
     async def _process_deployment(self, deployment: Deployment) -> None:
         """Process a deployment through all stages."""
+        if is_configuration_deployment(deployment):
+            await self._process_configuration_deployment(deployment)
+            return
         logger.info(
             f"Device {self.device.device_id} processing deployment "
             f"{deployment.id} - {deployment.artifact_name}"

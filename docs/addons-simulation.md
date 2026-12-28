@@ -1,0 +1,156 @@
+# Simulación de los add-ons de Mender (Configure, Monitor, Troubleshoot)
+
+> Plan y diseño para que los devices simulados también hablen con los tres
+> add-ons de Hosted Mender. Cada add-on entra en su propio PR: Configure
+> (#74, este documento §2), Monitor (#75, §3) y Troubleshoot / mender-connect
+> (#68, §4). Todo lo marcado como *verificado* se probó contra
+> hosted.mender.io (tenant enterprise con los tres add-ons habilitados) el
+> 16-dic-2026.
+
+## 1. Configuración común
+
+```yaml
+simulator:
+  addons:
+    configure:
+      enabled: true
+      industries: [automotive, leo_satellite]   # opcional; sin filtro = todas
+    monitor:
+      enabled: false
+    troubleshoot:
+      enabled: false
+```
+
+- Los tres add-ons están **apagados por defecto**: una flota existente no
+  cambia de comportamiento al actualizar el simulador.
+- `industries` restringe el add-on a esas industrias (deben existir en el
+  config; se valida al cargar). Sin la clave aplica a todas las habilitadas.
+- Las claves extra de cada bloque quedan en `AddonConfig.options` para los
+  parámetros propios de cada add-on (Monitor y Troubleshoot las usan).
+- El tenant tiene que tener el add-on contratado: con el add-on apagado en el
+  tenant las APIs de device responden 403/404 y el simulador lo loguea como
+  error sin afectar al resto del ciclo (inventario y deployments siguen).
+
+## 2. Configure (verificado)
+
+### 2.1 Protocolo real
+
+- **Reporte**: el device manda su configuración con
+  `PUT /api/devices/v1/deviceconfig/configuration` (JSON plano
+  `{clave: "valor"}`, valores string; 204). En un device real lo hace el
+  script de inventario de `mender-configure-module`, que vuelve a reportar
+  solo cuando cambia el checksum de (JWT + config). El simulador hace lo
+  mismo: reporta una vez por JWT (tras cada autenticación) y de nuevo tras
+  aplicar una configuración.
+- **Deployment de configuración**: desde la UI (pestaña *Configuration* del
+  device) o por API (`PUT /api/management/v1/deviceconfig/configurations/device/{id}`
+  y `POST .../deploy`) el server crea un deployment dirigido a ese único
+  device. Llega por el `deployments/next` normal, sin marca de tipo; la
+  única pista es la URI del artifact, generada bajo
+  `/api/devices/v1/deployments/download/configuration/{deployment}/{device_type}/{device_id}?x-men-expire=…&x-men-signature=…`.
+- **El artifact** lo genera `deployments` al vuelo: tipo `mender-configure`,
+  sin compresión, con la configuración en `headers/0000/meta-data`,
+  provides `data-partition.mender-configure.version = <artifact_name>` y
+  clears `data-partition.mender-configure.*`. El nombre es
+  `configuration-<deployment_id>`.
+- El update module real (`mender-configure`) guarda el JSON en
+  `/var/lib/mender-configure/device-config.json`, corre los scripts de
+  `apply-device-config.d` (exit 20 = éxito con reboot) y soporta rollback
+  restaurando el JSON anterior. `NeedsArtifactReboot` es `No` salvo ese
+  exit 20.
+
+### 2.2 Qué hace el simulador
+
+| Paso | Device estándar | System (Orchestrator) |
+|---|---|---|
+| Al autenticar | Reporta la configuración inicial del perfil (§2.3) | Igual |
+| Inventario | `update_modules` incluye `mender-configure` | `UPDATE_MODULES` + `mender-configure` |
+| `deployments/next` | Declara `data-partition.mender-configure.version` si ya instaló una | Igual |
+| Deployment de configuración | downloading (baja el artifact y lee `type-info` + `meta-data`) → installing → success / failure | Igual: se detecta por la URI antes de tratarlo como manifest |
+| Success | Aplica la config, la reporta, `artifact_name` pasa a `configuration-<id>` y se agrega `data-partition.mender-configure.version` (como el cliente real; `rootfs-image.version` no cambia) | Aplica y reporta; `artifact_name` sigue siendo el manifest instalado (lo usa el flujo de manifests), solo se agrega `data-partition.mender-configure.version` |
+| Failure (`success_rate`, descarga fallida o artifact que no es `mender-configure`) | La config no cambia (rollback), status `failure` con log del script de apply | Igual |
+
+La configuración vive en `devices.config_data` (SQLite, migración aditiva
+igual que `components_data`), así sobrevive reinicios del simulador.
+
+### 2.3 Configuración inicial por perfil
+
+Claves comunes (`log_level`, `telemetry_interval` = `poll_interval`,
+`ntp_server`, `timezone`) más dos o tres propias del vocabulario de cada
+perfil (`ota_window` y `can_bitrate` en automotive, `downlink_rate_kbps`
+en `aerospace_system`, `datalink_mode` en `naval_aircraft`, …; la tabla
+completa está en `simulation/configure.py`). Un bloque `configuration:`
+en la industria pisa esos defaults:
+
+```yaml
+industries:
+  automotive:
+    configuration:
+      log_level: debug
+      ota_window: "01:00-03:00"
+```
+
+### 2.4 Cómo probarlo
+
+```bash
+# config local (gitignoreada) con addons.configure.enabled: true
+python -m mender_simulator -c config/config.addons.local.yaml
+
+# reporte: la pestaña Configuration del device muestra "reported"
+curl -s -H "Authorization: Bearer $JWT" \
+  https://hosted.mender.io/api/management/v1/deviceconfig/configurations/device/$DEV | jq
+
+# deployment de configuración por API
+curl -s -X PUT -H "Authorization: Bearer $JWT" -H 'Content-Type: application/json' \
+  https://hosted.mender.io/api/management/v1/deviceconfig/configurations/device/$DEV \
+  -d '{"log_level":"debug","ota_window":"03:00-05:00"}'
+curl -s -X POST -H "Authorization: Bearer $JWT" -H 'Content-Type: application/json' \
+  https://hosted.mender.io/api/management/v1/deviceconfig/configurations/device/$DEV/deploy \
+  -d '{"retries":0}'
+```
+
+Verificado el 16-dic-2026 con 2 devices `automotive` y 1 `system_core`
+(`poll_interval` 20 s): el reporte inicial aparece en el primer poll tras
+aceptar el device; el deployment se resuelve en un ciclo (`finished`,
+`success: 1`, `type: configuration`), `reported` queda igual a `configured`
+y el inventario muestra `data-partition.mender-configure.version` y
+`update_modules` con `mender-configure`.
+
+### 2.5 Hallazgos
+
+- Hosted **sí sirve deployments de configuración a devices tier `system`**
+  (el bloqueo "solo manifests" aplica a los artifacts de software). El
+  artifact se genera con el `device_type` que el system declara en
+  `deployments/next`, es decir el `system_type`.
+- `deployments/next` no distingue un deployment de configuración de uno de
+  software; el simulador lo detecta por `/download/configuration/` en la
+  URI y lo confirma con el `type-info` del header (`mender-configure`). Un
+  artifact de otro tipo con esa URI se reporta como `failure`.
+- Las claves se reportan como string aunque la UI permita escribir números:
+  la API de device declara `additionalProperties: string`.
+
+## 3. Monitor (plan, #75)
+
+- `POST /api/devices/v1/devicemonitor/config` con los checks del device
+  (`[{name, type, status}]`) y `POST .../alert` con alertas
+  `CRITICAL` / `OK` (`subject: {name, type, status, details}`; `details`
+  admite `description`, `lines_before`, `line_matching`, `lines_after` para
+  los checks de log).
+- Checks por perfil: servicios systemd (`mender-connect`, `mender-updated` y
+  uno o dos propios de la industria), patrones de log y `dbus`. Generador de
+  incidentes con baja probabilidad por poll y vuelta a OK; inyección
+  determinista para demos al estilo de `fault_injection`.
+
+## 4. Troubleshoot / mender-connect (plan, #68)
+
+- Websocket a `/api/devices/v1/deviceconnect/connect` con el JWT del device;
+  mensajes msgpack `{hdr: {proto, typ, sid, props}, body}`. Protocolos:
+  control (`open`/`accept`/`ping`/`pong`/`close`), shell (`new`, `shell`
+  con los bytes crudos de la pty, `resize`, `stop`, health `ping`/`pong`
+  con `status`), file transfer (`stat`, `get_file` → `file_info` +
+  `file_chunk` con `offset` y chunk vacío de EOF, `put_file`, `ack`),
+  menderclient (`check-update`, `send-inventory`) y port forward (se
+  responde `error`).
+- Shell **falsa**: un intérprete de comandos fijo que hace eco de las teclas
+  y responde con datos del inventario del device; nunca un shell real del
+  host. File transfer sobre un filesystem virtual por device.
