@@ -116,6 +116,16 @@ npm i playwright   # una vez (si queda en otro directorio: NODE_PATH=<dir>/node_
 node scripts/animation-check.js docs/animations/leo-constellation.html /tmp/leo-shots
 ```
 
+## Exportar a MP4
+
+`scripts/animation-video.js` renderiza la animación frame a frame
+(`?capture` + `window.renderAt(t)`) y la codifica con ffmpeg (H.264,
+1920×1080, 30 fps por defecto; ~3 min por 80 s de animación):
+
+```bash
+node scripts/animation-video.js docs/animations/leo-constellation.html ~/Downloads/leo-constellation.mp4
+```
+
 `tests/test_animate.py` cubre la escena (ids, orden, release parcial, log del
 fallo, grupo, timeline) y comprueba que los HTML commiteados estén
 regenerados con el código actual.
