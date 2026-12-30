@@ -17,6 +17,7 @@ usage() {
     echo "  industrial_iot  - plc-gateway-modbus"
     echo "  retail          - pos-terminal-emv"
     echo "  ev_charging     - ev-charger-ocpp-2.0"
+    echo "  navair_lab      - sil-node-x86 (NAVAIR demo lab / bench nodes)"
     echo "  all             - All industries"
     echo ""
     echo "Examples:"
@@ -44,6 +45,7 @@ get_device_type() {
         industrial_iot) echo "plc-gateway-modbus" ;;
         retail) echo "pos-terminal-emv" ;;
         ev_charging) echo "ev-charger-ocpp-2.0" ;;
+        navair_lab) echo "sil-node-x86" ;;
         *) echo "" ;;
     esac
 }
