@@ -98,7 +98,7 @@ function buildStory(SC) {
     el('text', { x: 20, y: 262, 'font-size': 14, 'font-weight': 700, fill: C.gray }, AUD, `ORCHESTRATOR LOG · ${F.device}`);
     F.log.slice(0, 9).forEach(([lvl, msg], i) => {
       const tl = el('text', { x: 20, y: 286 + i * 22, 'font-size': 12, 'font-family': 'Menlo, monospace', fill: lvl === 'error' ? C.bad : C.ink }, AUD, `${lvl}: ${msg}`);
-      clip(tl, MW - 40);
+      clip(tl, i >= 7 ? MW - 250 : MW - 40);  // the last two lines share the row with the stamp
     });
   }
   const audStamp = el('g', { transform: `translate(${MW - 132},462)`, opacity: 0 }, AUD);
@@ -266,13 +266,13 @@ function buildStory(SC) {
       set(cd.box, { stroke: st.phase === 'done' ? C.ok : st.phase === 'rolledback' ? C.warn : C.navy, 'stroke-width': st.phase === 'updating' ? 4 : 3, opacity: mode === 'rollout' && !d.in_scope ? 0.55 : 1 });
       cd.ic.color(col); cd.ic.spin(t, spin);
       let line = '';
-      if (mode === 'arrive') line = accepted ? `${host.type} + ${parts.length} components · baseline on record` : '';
+      if (mode === 'arrive') line = accepted ? `${parts.length + 1} components · baseline on record` : '';
       else if (st.phase === 'idle') line = `${groupLabel.split('=')[0].trim()} ≠ ${G.value || '…'} · untouched`;
       else if (st.phase === 'queued') line = 'manifest queued';
       else if (st.phase === 'updating') line = `updating ${cid(d, changed[st.step])} (${st.step + 1}/${changed.length})`;
       else if (st.phase === 'done') line = `${changed.length} updated · ${comps.length - changed.length} already at target`;
       else if (st.phase === 'rolledback') line = `${F.component_id} did not commit · on hold`;
-      txt(cd.cnt, line); fit(cd.cnt, CW - 36 - 72, 14, 10); cd.cnt.setAttribute('fill', st.phase === 'rolledback' ? C.warnText : C.navy2);
+      txt(cd.cnt, line); fit(cd.cnt, CW - 36 - 72, 14, 10); clip(cd.cnt, CW - 36 - 72); cd.cnt.setAttribute('fill', st.phase === 'rolledback' ? C.warnText : C.navy2);
       cd.bar.setAttribute('width', (CW - 36) * (st.phase === 'done' ? 1 : st.phase === 'updating' ? st.p : 0));
       cd.bar.setAttribute('fill', st.phase === 'done' ? C.ok : C.navy2);
       if (d.in_scope && st.phase === 'done') onTarget++;
